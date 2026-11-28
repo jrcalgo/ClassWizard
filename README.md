@@ -23,7 +23,7 @@ The API is at http://127.0.0.1:8000/health. The web app is at http://localhost:8
 
 The frontend is a React + TypeScript single-page app in `new_frontend/` (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker it is built and served by nginx, which also proxies `/api/*` to the backend, so the page and API share one origin. The original Streamlit MVP is still in `frontend/` but is no longer started.
 
-- The search preferences (audit upload, target careers, credits, summer terms, priority) are in the menu on the left, opened by the hamburger button.
+- The search preferences (audit upload, target careers, credits, summer terms, priority) are in the menu on the left. It is open when the page loads, closes by itself once a search finishes, and the hamburger button reopens it.
 - **Search** fills the canvas with the skill graph (current courses → courses needed → careers). Click a course to open its interactive concept map. The plan assistant chat sits under the graph; drag the divider to resize it. Recommendations, the sample sequence, skill gaps and the audit are in the collapsible results panel.
 - The theme menu (Light, Dark, System default) is next to **Sign in** in the top right.
 - Signing in is optional. Without an account, the app works as before: the audit lives in Redis for the page session only. With an account (email and password, or Google), uploaded audits are saved encrypted in Postgres, and searches, conversations and an activity log are kept. Reopen them from **Recent searches** or the account menu. Accounts can be deleted along with all of their data.

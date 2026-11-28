@@ -94,8 +94,8 @@ export function useRunSearch() {
         }
       }
       usePlanStore.getState().setMessages([seed]);
-      // The menu stays docked, except on phones where it covers the whole canvas.
-      if (window.matchMedia?.("(max-width: 639px)").matches) usePlanStore.getState().setMenuOpen(false);
+      // Close the search menu so the results get the whole canvas; the hamburger reopens it.
+      usePlanStore.getState().setMenuOpen(false);
       if (user && searchId) {
         saveMessages(searchId, [seed]).catch(() => undefined);
         void queryClient.invalidateQueries({ queryKey: keys.searches });
