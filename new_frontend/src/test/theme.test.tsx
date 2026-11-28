@@ -64,4 +64,26 @@ describe("theme preference", () => {
     expect(useThemeStore.getState().preference).toBe("dark");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
+
+  it("shows the theme in effect on the button, even under System default", () => {
+    for (const [osDark, icon] of [[true, "lucide-moon"], [false, "lucide-sun"]] as const) {
+      mockSystemDark(osDark);
+      useThemeStore.getState().setPreference("system");
+      const { unmount } = render(<ThemeToggle />);
+      const button = screen.getByRole("button", { name: "Theme" });
+      expect(button.querySelector("svg")?.getAttribute("class")).toContain(icon);
+      expect(button.querySelector(".lucide-monitor")).toBeNull();
+      expect(button).toHaveAttribute("title", `Theme: System default (${osDark ? "dark" : "light"})`);
+      unmount();
+    }
+  });
+
+  it("follows a preference changed in another tab", () => {
+    mockSystemDark(false);
+    useThemeStore.getState().setPreference("light");
+    localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    useThemeStore.getState().syncSystem();
+    expect(useThemeStore.getState().preference).toBe("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
 });

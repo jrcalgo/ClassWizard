@@ -40,9 +40,13 @@ interface ThemeState {
 
 export const useThemeStore = create<ThemeState>((set, get) => {
   const preference = readPreference();
+  const resolved = resolveTheme(preference, systemPrefersDark());
+  // The inline script in index.html normally does this before paint; repeat it
+  // so the page and the store can never disagree.
+  if (typeof document !== "undefined") applyTheme(resolved);
   return {
     preference,
-    resolved: resolveTheme(preference, systemPrefersDark()),
+    resolved,
     setPreference: (next) => {
       safeStorageSet(THEME_STORAGE_KEY, next);
       const resolved = resolveTheme(next, systemPrefersDark());
@@ -50,9 +54,11 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       set({ preference: next, resolved });
     },
     syncSystem: () => {
-      const resolved = resolveTheme(get().preference, systemPrefersDark());
+      // Re-read the saved preference too: another tab may have changed it.
+      const preference = readPreference();
+      const resolved = resolveTheme(preference, systemPrefersDark());
       applyTheme(resolved);
-      set({ resolved });
+      if (preference !== get().preference || resolved !== get().resolved) set({ preference, resolved });
     },
   };
 });
@@ -64,7 +70,14 @@ export function useSystemThemeListener(): void {
     syncSystem();
     if (typeof window.matchMedia !== "function") return;
     const media = window.matchMedia(QUERY);
+    const onStorage = (e: StorageEvent) => e.key === THEME_STORAGE_KEY && syncSystem();
     media.addEventListener("change", syncSystem);
-    return () => media.removeEventListener("change", syncSystem);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", syncSystem); // back/forward cache restores
+    return () => {
+      media.removeEventListener("change", syncSystem);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pageshow", syncSystem);
+    };
   }, [syncSystem]);
 }

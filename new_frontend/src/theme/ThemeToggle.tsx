@@ -20,13 +20,16 @@ const OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
 
 export function ThemeToggle() {
   const preference = useThemeStore((s) => s.preference);
+  const resolved = useThemeStore((s) => s.resolved);
   const setPreference = useThemeStore((s) => s.setPreference);
-  const ActiveIcon = OPTIONS.find((o) => o.value === preference)?.Icon ?? Monitor;
+  // The button always shows the theme in effect, including under System default.
+  const ActiveIcon = resolved === "dark" ? Moon : Sun;
+  const title = `Theme: ${preference === "system" ? `System default (${resolved})` : resolved === "dark" ? "Dark" : "Light"}`;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Theme" title="Theme">
+        <Button variant="ghost" size="icon" aria-label="Theme" title={title} data-theme-icon={resolved}>
           <ActiveIcon />
         </Button>
       </DropdownMenuTrigger>
