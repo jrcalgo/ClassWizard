@@ -78,13 +78,20 @@ export function Canvas() {
           </ResizablePanel>
         </ResizablePanelGroup>
       </div>
+      {/* Slides open and shut like the search menu on the left: the width animates, the content keeps its size. */}
       <div
+        id="results-panel"
+        aria-hidden={!resultsOpen}
         className={cn(
-          "h-full shrink-0",
-          resultsOpen ? "absolute inset-y-0 right-0 z-20 w-full max-w-[400px] shadow-xl lg:static lg:shadow-none" : "hidden",
+          "h-full shrink-0 overflow-hidden transition-[width] duration-200 ease-out",
+          resultsOpen ? "w-full max-w-[400px] shadow-xl lg:w-[400px] lg:shadow-none" : "w-0",
+          // Below lg the panel covers the graph instead of squeezing it.
+          "absolute inset-y-0 right-0 z-20 lg:static",
         )}
       >
-        <ResultsPanel />
+        <div className={cn("h-full w-full lg:w-[400px]", !resultsOpen && "invisible")}>
+          <ResultsPanel />
+        </div>
       </div>
       <ConceptMapDialog />
     </main>
