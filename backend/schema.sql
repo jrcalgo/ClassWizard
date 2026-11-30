@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS occupations (
   description text NOT NULL DEFAULT ''
 );
 
+-- O*NET job zone (1-5, preparation needed) per occupation. Decides which careers
+-- are offered: zones 4-5 need a bachelor's or graduate degree.
+CREATE TABLE IF NOT EXISTS occupation_job_zones (
+  soc_code text PRIMARY KEY REFERENCES occupations (soc_code) ON DELETE CASCADE,
+  job_zone smallint NOT NULL CHECK (job_zone BETWEEN 1 AND 5)
+);
+
 CREATE TABLE IF NOT EXISTS occupation_skills (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   soc_code text NOT NULL REFERENCES occupations (soc_code),

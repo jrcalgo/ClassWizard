@@ -1,21 +1,47 @@
-"""Career picker groups: every O*NET occupation, grouped by SOC job family."""
+"""Career picker groups: degree careers (job zones 4-5 + hand-picked computing), by SOC job family."""
 import csv
 import os
 from pathlib import Path
 
 import pytest
 
+from ai.recommendations.career_set import ALWAYS_INCLUDED, is_degree_career
 from backend import careers
 
-ONET = Path(__file__).resolve().parents[1] / "data/_datasets/onet/raw_onet_data/db_31_0_csv/occupation_data.csv"
+ONET_DIR = Path(__file__).resolve().parents[1] / "data/_datasets/onet/raw_onet_data/db_31_0_csv"
+
+
+def _read(name):
+    with (ONET_DIR / name).open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
 
 
 @pytest.fixture(scope="module")
-def rows():
-    if not ONET.exists():
+def all_rows():
+    if not (ONET_DIR / "occupation_data.csv").exists():
         pytest.skip("O*NET dataset not present")
-    with ONET.open(newline="", encoding="utf-8") as handle:
-        return [(r["O*NET-SOC Code"], r["Title"]) for r in csv.DictReader(handle)]
+    return [(r["O*NET-SOC Code"], r["Title"]) for r in _read("occupation_data.csv")]
+
+
+@pytest.fixture(scope="module")
+def rows(all_rows):
+    """The degree careers, selected exactly as backend.careers.DEGREE_CAREERS_SQL does."""
+    zones = {r["O*NET-SOC Code"]: int(r["Job Zone"]) for r in _read("job_zones.csv")}
+    return [(soc, title) for soc, title in all_rows if is_degree_career(soc, zones.get(soc))]
+
+
+def test_degree_rule():
+    assert is_degree_career("15-2051.00", 5) and is_degree_career("17-2051.00", 4)
+    assert not is_degree_career("41-2011.00", 1) and not is_degree_career("11-9199.00", None)
+    assert is_degree_career("15-1254.00", 3)  # Web Developers: hand-picked, kept despite zone 3
+
+
+def test_degree_careers_are_the_382(rows):
+    titles = {title for _, title in rows}
+    assert len(rows) == 382
+    assert "Web Developers" in titles and "Data Scientists" in titles and "Registered Nurses" in titles
+    assert "Cashiers" not in titles and "Fast Food and Counter Workers" not in titles
+    assert ALWAYS_INCLUDED <= {soc for soc, _ in rows}
 
 
 def _all_codes(groups):
@@ -27,7 +53,7 @@ def _all_codes(groups):
                 yield occ["soc_code"]
 
 
-def test_every_occupation_appears_exactly_once(rows):
+def test_every_degree_career_appears_exactly_once(rows):
     groups = careers.build_groups(rows)
     codes = list(_all_codes(groups))
     assert len(codes) == len(set(codes)) == len(rows)
@@ -36,11 +62,16 @@ def test_every_occupation_appears_exactly_once(rows):
 def test_job_families_and_computing_subgroups(rows):
     groups = careers.build_groups(rows)
     names = [g["name"] for g in groups]
-    assert len(groups) == 23 and names == list(careers.SOC_MAJOR_GROUPS.values())
+    # Families with no degree careers (e.g. Food Preparation) are left out; order is kept.
+    assert len(groups) == 15 and names == [n for n in careers.SOC_MAJOR_GROUPS.values() if n in names]
+    assert "Food Preparation and Serving Related" not in names
     computing = next(g for g in groups if g["name"] == "Computer and Mathematical")
     assert "occupations" not in computing
     sub_names = [s["name"] for s in computing["subgroups"]]
     assert sub_names == [n for n, _ in careers.COMPUTING_SUBGROUPS] + [careers.OTHER_COMPUTING]
+    for sub, codes in careers.COMPUTING_SUBGROUPS:
+        listed = next(s for s in computing["subgroups"] if s["name"] == sub)["occupations"]
+        assert {o["soc_code"] for o in listed} == set(codes)
     # The IT-management code from the Management family stays with the computing roles.
     management = next(g for g in groups if g["name"] == "Management")
     assert "11-3021.00" not in {o["soc_code"] for o in management["occupations"]}
@@ -52,18 +83,24 @@ def test_job_families_and_computing_subgroups(rows):
     assert "Registered Nurses" in titles and titles == sorted(titles)
 
 
-def test_known_soc_codes_reads_the_database(monkeypatch):
+def test_known_soc_codes_offer_only_degree_careers(monkeypatch):
     url = os.environ.get("ACCOUNTS_TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
         pytest.skip("a test database is required")
     psycopg = pytest.importorskip("psycopg")
     with psycopg.connect(url, autocommit=True) as conn:
-        conn.execute("CREATE TEMP TABLE IF NOT EXISTS occupations (soc_code text, title text)")
-        conn.execute("INSERT INTO occupations VALUES ('29-1141.00', 'Registered Nurses'), ('15-1252.00', 'Software Developers')")
+        conn.execute("CREATE TEMP TABLE occupations (soc_code text PRIMARY KEY, title text)")
+        conn.execute("CREATE TEMP TABLE occupation_job_zones (soc_code text, job_zone smallint)")
+        conn.execute("""INSERT INTO occupations VALUES ('29-1141.00', 'Registered Nurses'),
+            ('15-1254.00', 'Web Developers'), ('41-2011.00', 'Cashiers'), ('11-9199.00', 'Managers, All Other')""")
         monkeypatch.setattr(careers.psycopg, "connect", lambda *_a, **_k: _Reuse(conn))
         monkeypatch.setenv("DATABASE_URL", url)
+        # Before job zones are loaded, every occupation is offered.
         monkeypatch.setattr(careers, "_cache", (0.0, frozenset()))
-        assert careers.known_soc_codes() == {"29-1141.00", "15-1252.00"}
+        assert len(careers.known_soc_codes()) == 4
+        conn.execute("INSERT INTO occupation_job_zones VALUES ('29-1141.00', 4), ('15-1254.00', 3), ('41-2011.00', 1)")
+        monkeypatch.setattr(careers, "_cache", (0.0, frozenset()))
+        assert careers.known_soc_codes() == {"29-1141.00", "15-1254.00"}
 
 
 class _Reuse:

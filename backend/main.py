@@ -21,7 +21,7 @@ from ai.nlp.explanations.rag import (
 from ai.nlp.explanations.retrieval import retrieve_evidence
 from ai.recommendations.ranking import MissingVectors, UnsupportedAudit, audit_level, recommend
 from backend import concept_maps
-from backend.careers import build_groups, known_soc_codes
+from backend.careers import build_groups, degree_careers, known_soc_codes
 from backend.accounts.csrf import OriginCheckMiddleware
 from backend.accounts.routes import (
     auth_router,
@@ -80,13 +80,14 @@ def health():
 
 @app.get("/occupations")
 def occupations():
-    """Every career, grouped by SOC job family (see backend/careers.py)."""
+    """Careers that need a bachelor's or graduate degree, grouped by SOC job family
+    (see backend/careers.py)."""
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-            rows = conn.execute("SELECT soc_code, title FROM occupations").fetchall()
+            rows = degree_careers(conn)
     except Exception:
         return JSONResponse({"detail": "occupations unavailable"}, status_code=503)
-    return {"groups": build_groups([(soc, title) for soc, title in rows])}
+    return {"groups": build_groups(rows)}
 
 
 _MAX_CAREERS = 5

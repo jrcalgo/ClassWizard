@@ -96,6 +96,7 @@ def main() -> None:
         migrate_course_career_scores(conn)
         load_catalogs(conn)
         load_onet(conn)
+        load_job_zones(conn)
         load_programs(conn)
         # Syllabus triples are optional enrichment: a bad triples file must
         # not stop the API from starting. load_syllabi runs in its own
@@ -571,6 +572,38 @@ def load_onet(conn) -> None:
         f"loaded onet {ONET_RELEASE}: {len(occupations)} occupations, "
         f"{len(skills)} skill scores, {len(skill_names)} skill names"
     )
+
+
+JOB_ZONES_FILE = ONET_DIR / "job_zones.csv"
+
+
+def load_job_zones(conn) -> None:
+    """O*NET job zones, which decide the careers offered (zones 4-5 need a degree).
+
+    A source of its own ("onet_job_zones"), outside the Spark release inputs, so
+    loading it never invalidates scores by itself. Reloads when the file changes
+    or when an O*NET reload cleared the table (rows cascade from occupations).
+    """
+    if not JOB_ZONES_FILE.is_file():
+        print(f"missing {JOB_ZONES_FILE}: every occupation will be offered", file=sys.stderr)
+        return
+    digest = files_fingerprint((JOB_ZONES_FILE,))
+    present = conn.execute("SELECT EXISTS (SELECT 1 FROM occupation_job_zones)").fetchone()[0]
+    if present and already_loaded(conn, "onet_job_zones", digest):
+        print(f"job zones unchanged ({digest[:12]})")
+        return
+    known = {row[0] for row in conn.execute("SELECT soc_code FROM occupations").fetchall()}
+    zones = {}
+    for record in read_csv(JOB_ZONES_FILE):
+        soc = (record.get("O*NET-SOC Code") or "").strip()
+        zone = number(record.get("Job Zone"))
+        if soc in known and zone is not None and 1 <= zone <= 5:
+            zones[soc] = (soc, int(zone))
+    with conn.transaction():
+        conn.execute("DELETE FROM occupation_job_zones")
+        copy_rows(conn, "COPY occupation_job_zones (soc_code, job_zone) FROM STDIN", list(zones.values()))
+        replace_ingest_run(conn, "onet_job_zones", digest)
+    print(f"job zones loaded: {len(zones)} occupations")
 
 
 def read_occupations() -> list[tuple]:

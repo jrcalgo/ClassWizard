@@ -1,4 +1,8 @@
-"""Every O*NET career, grouped by SOC job family for the career picker.
+"""The careers students can pick, grouped by SOC job family for the career picker.
+
+Only careers that need a bachelor's or graduate degree are offered (O*NET job
+zones 4-5, plus the hand-picked computing careers; see
+ai/recommendations/career_set.py). Spark scores exactly the same set.
 
 The 23 SOC major groups form the top level. "Computer and Mathematical" is split
 further into the hand-picked computing sub-groups the app started with, plus
@@ -11,7 +15,11 @@ from __future__ import annotations
 import os
 import time
 
+import sys
+
 import psycopg
+
+from ai.recommendations.career_set import ALWAYS_INCLUDED, COMPUTING_SUBGROUPS, DEGREE_JOB_ZONES
 
 SOC_MAJOR_GROUPS = {
     "11": "Management",
@@ -41,16 +49,6 @@ SOC_MAJOR_GROUPS = {
 
 COMPUTING_FAMILY = "15"
 
-# Computer science and IT sub-groups. Order is the menu order. 11-3021.00 is a
-# management code but lives here, next to the other IT roles.
-COMPUTING_SUBGROUPS = [
-    ("Software and programming", ["15-1251.00", "15-1252.00", "15-1253.00", "15-1299.08"]),
-    ("Web and interface", ["15-1254.00", "15-1255.00", "15-1255.01", "15-1299.01"]),
-    ("Data and databases", ["15-1242.00", "15-1243.00", "15-1243.01", "15-2051.00", "15-2051.01"]),
-    ("Networks and systems", ["15-1231.00", "15-1232.00", "15-1241.00", "15-1244.00"]),
-    ("Security", ["15-1212.00", "15-1299.04", "15-1299.05", "15-1299.06"]),
-    ("IT management and analysis", ["11-3021.00", "15-1211.00", "15-1221.00", "15-1299.09"]),
-]
 OTHER_COMPUTING = "Other computer & math"
 
 
@@ -79,17 +77,36 @@ def build_groups(rows: list[tuple[str, str]]) -> list[dict]:
     return groups
 
 
+DEGREE_CAREERS_SQL = """
+    SELECT o.soc_code, o.title
+    FROM occupations o
+    LEFT JOIN occupation_job_zones z ON z.soc_code = o.soc_code
+    WHERE z.job_zone = ANY(%s) OR o.soc_code = ANY(%s)
+"""
+
+
+def degree_careers(conn) -> list[tuple[str, str]]:
+    """(soc_code, title) for every career offered. Falls back to all occupations,
+    with a warning, while the job-zone table has not been loaded yet."""
+    if conn.execute("SELECT EXISTS (SELECT 1 FROM occupation_job_zones)").fetchone()[0]:
+        rows = conn.execute(DEGREE_CAREERS_SQL, (list(DEGREE_JOB_ZONES), sorted(ALWAYS_INCLUDED))).fetchall()
+    else:
+        print("occupation_job_zones is empty; offering every occupation", file=sys.stderr)
+        rows = conn.execute("SELECT soc_code, title FROM occupations").fetchall()
+    return [(soc, title) for soc, title in rows]
+
+
 _cache: tuple[float, frozenset[str]] = (0.0, frozenset())
 _TTL = 300
 
 
 def known_soc_codes() -> frozenset[str]:
-    """SOC codes present in the database, cached for five minutes."""
+    """SOC codes students may choose (the degree careers), cached for five minutes."""
     global _cache
     loaded, codes = _cache
     if codes and time.monotonic() - loaded < _TTL:
         return codes
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        codes = frozenset(row[0] for row in conn.execute("SELECT soc_code FROM occupations").fetchall())
+        codes = frozenset(soc for soc, _ in degree_careers(conn))
     _cache = (time.monotonic(), codes)
     return codes

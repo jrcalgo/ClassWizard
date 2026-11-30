@@ -24,7 +24,7 @@ The API is at http://127.0.0.1:8000/health. The web app is at http://localhost:8
 The frontend is a React + TypeScript single-page app in `new_frontend/` (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker it is built and served by nginx, which also proxies `/api/*` to the backend, so the page and API share one origin. The original Streamlit MVP is still in `frontend/` but is no longer started.
 
 - The search preferences (audit upload, target careers, credits, summer terms, priority) are in the menu on the left. It is open when the page loads, closes by itself once a search finishes, and the hamburger button reopens it.
-- Every O*NET career (about 1,000) can be chosen, so the planner works for any major. Careers are grouped by SOC job family; computing careers have their own sub-groups. A search box filters them, and chosen careers (up to 5) show as chips.
+- Careers that need a bachelor's or graduate degree can be chosen (O*NET job zones 4-5, about 380 across every field, plus a few hand-picked computing careers such as Web Developers), so the planner works for any major. Careers are grouped by SOC job family; computing careers have their own sub-groups. A search box filters them, and chosen careers (up to 5) show as chips. Spark scores exactly this set (`ai/recommendations/career_set.py`).
 - Clicking the ClassWizard logo reloads the app to its start screen.
 - **Search** fills the canvas with the skill graph (current courses → courses needed → careers). Click a course to open its interactive concept map. The plan assistant chat sits under the graph; drag the divider to resize it. Recommendations, the sample sequence, skill gaps and the audit are in the collapsible results panel.
 - The theme menu (Light, Dark, System default) is next to **Sign in** in the top right.
@@ -101,7 +101,7 @@ docker compose exec backend sh -c "python3 -m ai.recommendations.spark_jobs.run_
 | Step | What it does |
 |:--|:--|
 | bronze | Loads the catalog (from Postgres), the syllabus triples CSV, and 6 O*NET CSVs into Parquet as-is |
-| silver | Cleans course codes, removes nulls and duplicates, joins catalog and syllabus courses, keeps careers that need a bachelor's degree |
+| silver | Cleans course codes, removes nulls and duplicates, joins catalog and syllabus courses, keeps careers that need a bachelor's or graduate degree (job zones 4-5) plus the hand-picked computing careers |
 | gold | Rates every career x course pair 0-5 from text similarity and matched O*NET skills |
 | queries | Two temporary Spark SQL queries: best courses for Data Scientists, and subjects covering the most in-demand technologies |
 | publish_hybrid | Atomically publishes Gold ratings independently of ALS |
