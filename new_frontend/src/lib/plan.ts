@@ -188,25 +188,89 @@ export const SKILL_GAPS = [
 export const SAMPLE_CURRENT = ["ITSC 1212", "STAT 1220", "WRDS 1103"];
 export const SAMPLE_NEEDED = ["ITSC 3160", "STAT 2122", "COMM 2100"];
 
-/** Concept map shown by default: recommended, then audit courses, then ITSC 3160, then the first. */
-export function defaultConceptCourse(
+/** Concept maps offered in the picker: the plan's recommended courses and the audit's own courses. */
+export interface ConceptSections {
+  recommended: string[];
+  audited: string[];
+}
+
+const conceptKey = (code: string) => code.trim().toUpperCase().replace(/ /g, "_");
+
+export function conceptMapSections(
   courses: string[],
   result: RecommendResponse | null,
   audit: Audit | null,
-): string | null {
-  if (!courses.length) return null;
+): ConceptSections {
   const available = new Set(courses);
-  const key = (code: string) => code.trim().toUpperCase().replace(/ /g, "_");
-  const preferred: string[] = (result?.recommendations ?? []).map((r) => r.code);
-  if (audit) {
-    for (const course of [...(audit.courses_in_progress ?? []), ...(audit.courses_completed ?? [])]) {
-      if (typeof course.code === "string") preferred.push(course.code);
+  const seen = new Set<string>();
+  const pick = (codes: (string | undefined)[]) => {
+    const out: string[] = [];
+    for (const code of codes) {
+      if (typeof code !== "string") continue;
+      const key = conceptKey(code);
+      if (available.has(key) && !seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
     }
-    for (const requirement of audit.courses_not_taken ?? []) {
-      preferred.push(...(requirement.course_codes ?? []));
+    return out;
+  };
+  // Recommended first, so a course in both lists shows under Recommended.
+  const recommended = pick((result?.recommendations ?? []).map((r) => r.code));
+  const audited = pick(
+    audit
+      ? [
+          ...(audit.courses_in_progress ?? []),
+          ...(audit.courses_preregistered ?? []),
+          ...(audit.courses_completed ?? []),
+        ].map((c) => c.code)
+      : [],
+  );
+  return { recommended, audited };
+}
+
+/** Concept map shown by default: the first recommended course, then the first audited one. */
+export function defaultConceptCourse(sections: ConceptSections): string | null {
+  return sections.recommended[0] ?? sections.audited[0] ?? null;
+}
+
+/**
+ * The first chat message as it is saved to an account: no file name and no
+ * audit summary, since nothing from the audit may be stored.
+ */
+export function storableSeed(prefs: Pick<PlanPrefs, "careers">, result: RecommendResponse | null): string {
+  const rows = (result?.recommendations ?? []).slice(0, 3);
+  if (!rows.length) return `Search for ${careerLabel(prefs)}.`;
+  const picks = rows.map((r) => `${r.code} ${r.title}`).join(", ");
+  return (
+    `For ${careerLabel(prefs)}, the closest matches among your remaining courses are ${picks}. ` +
+    "Ask why a course fits, or about any course code."
+  );
+}
+
+/**
+ * Put back, on screen only, the audit-derived details a saved search leaves out:
+ * which prerequisites the audit shows as taken, and which DegreeWorks
+ * requirement each course satisfies. Ranking is not re-run.
+ */
+export function enrichFromAudit(result: RecommendResponse, audit: Audit): RecommendResponse {
+  const taken = new Set(
+    [...(audit.courses_completed ?? []), ...(audit.courses_in_progress ?? []), ...(audit.courses_preregistered ?? [])]
+      .map((c) => c.code)
+      .filter(Boolean),
+  );
+  const blocks = new Map<string, string[]>();
+  for (const requirement of audit.courses_not_taken ?? []) {
+    for (const code of requirement.course_codes ?? []) {
+      blocks.set(code, [...(blocks.get(code) ?? []), requirement.block]);
     }
   }
-  const hit = preferred.map(key).find((code) => available.has(code));
-  if (hit) return hit;
-  return available.has("ITSC_3160") ? "ITSC_3160" : courses[0];
+  return {
+    ...result,
+    recommendations: result.recommendations.map((row) => ({
+      ...row,
+      requirement_blocks: row.requirement_blocks?.length ? row.requirement_blocks : (blocks.get(row.code) ?? []),
+      prerequisites: (row.prerequisites ?? []).map((p) => ({ code: p.code, met: p.met ?? taken.has(p.code) })),
+    })),
+  };
 }

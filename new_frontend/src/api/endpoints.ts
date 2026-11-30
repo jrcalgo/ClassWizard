@@ -10,7 +10,6 @@ import type {
   PlanPrefs,
   RecommendResponse,
   RestoreResponse,
-  SavedAudit,
   SavedSearch,
   User,
 } from "./types";
@@ -36,9 +35,9 @@ export function discardAudit(sessionId: string) {
   return api<void>(`/audit/${sessionId}`, { method: "DELETE", keepalive: true, timeoutMs: 5_000 });
 }
 
-export function postRecommend(sessionId: string, socCodes: string[], prefs: PlanPrefs, auditId: string | null) {
+export function postRecommend(sessionId: string, socCodes: string[], prefs: PlanPrefs) {
   return api<RecommendResponse>("/recommend", {
-    json: { session_id: sessionId, soc_codes: socCodes, limit: RECOMMEND_LIMIT, audit_id: auditId, prefs },
+    json: { session_id: sessionId, soc_codes: socCodes, limit: RECOMMEND_LIMIT, prefs },
     timeoutMs: 30_000,
   });
 }
@@ -88,10 +87,6 @@ export const GOOGLE_LOGIN_URL = "/api/auth/google/login";
 export const updateProfile = (displayName: string) =>
   api<{ user: User }>("/me", { method: "PATCH", json: { display_name: displayName } });
 export const deleteAccount = () => api<void>("/me", { method: "DELETE" });
-
-export const listSavedAudits = () => api<{ audits: SavedAudit[] }>("/me/audits");
-export const loadSavedAudit = (id: string) => api<AuditResponse>(`/me/audits/${id}/load`, { method: "POST" });
-export const deleteSavedAudit = (id: string) => api<void>(`/me/audits/${id}`, { method: "DELETE" });
 
 export const listSearches = (limit = 30) => api<{ searches: SavedSearch[] }>(`/me/searches?limit=${limit}`);
 export const restoreSearch = (id: string) => api<RestoreResponse>(`/me/searches/${id}/restore`, { method: "POST" });

@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import os
-import secrets
-import sys
-from functools import lru_cache
 from urllib.parse import urlparse
 
 SESSION_COOKIE = "cw_session"
@@ -35,18 +32,11 @@ def _origin(url: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}".lower()
 
 
-@lru_cache(maxsize=1)
 def session_secret() -> bytes:
-    """Key for signing the short-lived OAuth state cookie."""
-    value = os.environ.get("SESSION_SECRET", "")
-    if value:
-        return value.encode()
-    print(
-        "SESSION_SECRET is not set; using a random per-process key (Google sign-in "
-        "state will not survive a restart).",
-        file=sys.stderr,
-    )
-    return secrets.token_bytes(32)
+    """Key for signing the short-lived Google sign-in state cookie (from the key volume)."""
+    from backend.accounts.keys import load_keys
+
+    return load_keys()["state_key"]
 
 
 def google_client() -> tuple[str, str] | None:

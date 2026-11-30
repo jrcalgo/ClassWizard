@@ -11,6 +11,7 @@ import {
   chatSeedPrompt,
   recommendError,
   recommendationSeed,
+  storableSeed,
   uploadErrorMessage,
 } from "@/lib/plan";
 import { selectedCareerList, usePlanStore } from "@/state/planStore";
@@ -24,7 +25,7 @@ export function useRunSearch() {
   return useCallback(async () => {
     const state = usePlanStore.getState();
     if (state.searching) return;
-    if (!state.pendingFile && !state.sessionId) {
+    if (!state.pendingFile && (!state.sessionId || state.fileRemoved)) {
       toast.warning("Upload the DegreeWorks audit first.");
       return;
     }
@@ -35,22 +36,16 @@ export function useRunSearch() {
     }
     state.setSearching(true);
     try {
-      let { sessionId, audit, auditId, filename } = state;
-      // An audit uploaded before signing in has no saved copy yet; upload it
-      // again so this search can be reopened later.
-      const resave = !state.pendingFile && user && config?.audit_persistence && !auditId ? state.uploadedFile : null;
-      const file = state.pendingFile ?? resave;
+      let { sessionId, audit, filename } = state;
+      const file = state.pendingFile;
       if (file) {
         try {
           const payload = await uploadAudit(file, state.sessionId);
           sessionId = payload.session_id;
           audit = payload.audit;
-          auditId = payload.audit_id ?? null;
           filename = file.name;
-          state.setAuditSession({ sessionId, audit, auditId, filename });
+          state.setAuditSession({ sessionId, audit, filename });
           state.setPendingFile(null);
-          usePlanStore.setState({ uploadedFile: file });
-          if (auditId) void queryClient.invalidateQueries({ queryKey: keys.audits });
         } catch (error) {
           toast.error(uploadErrorMessage(error));
           return;
@@ -70,7 +65,7 @@ export function useRunSearch() {
       let recommendation: RecommendResponse | null = null;
       let error: string | null = null;
       try {
-        recommendation = await postRecommend(sessionId, socCodes, prefs, auditId);
+        recommendation = await postRecommend(sessionId, socCodes, prefs);
       } catch (err) {
         error = recommendError(err);
       }
@@ -97,11 +92,14 @@ export function useRunSearch() {
       // Close the search menu so the results get the whole canvas; the hamburger reopens it.
       usePlanStore.getState().setMenuOpen(false);
       if (user && searchId) {
-        saveMessages(searchId, [seed]).catch(() => undefined);
+        // Saved without the file name or audit summary: accounts never store audit details.
+        saveMessages(searchId, [{ role: "assistant", content: storableSeed(prefs, recommendation) }]).catch(
+          () => undefined,
+        );
         void queryClient.invalidateQueries({ queryKey: keys.searches });
       }
     } finally {
       usePlanStore.getState().setSearching(false);
     }
-  }, [config?.chat_mode, config?.audit_persistence, queryClient, user]);
+  }, [config?.chat_mode, queryClient, user]);
 }

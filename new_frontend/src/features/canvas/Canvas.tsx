@@ -11,8 +11,8 @@ import { ResultsPanel } from "@/features/results/ResultsPanel";
 import { cn } from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
 
-const CHAT_DEFAULT = 32;
-const CHAT_MAX = 85;
+export const CHAT_DEFAULT = 32;
+export const CHAT_MAX = 85;
 
 /** Empty until the first Search; then the skill graph with the chat dock under it. */
 export function Canvas() {
@@ -22,6 +22,8 @@ export function Canvas() {
   const openConceptMap = usePlanStore((s) => s.openConceptMap);
   const chatPanel = useRef<ImperativePanelHandle>(null);
   const [chatCollapsed, setChatCollapsed] = useState(false);
+  const [chatSize, setChatSize] = useState(CHAT_DEFAULT);
+  const chatExpanded = !chatCollapsed && chatSize >= CHAT_MAX - 1;
 
   if (!plan) return <main className="h-full min-w-0 flex-1" aria-label="Canvas" />;
 
@@ -59,21 +61,18 @@ export function Canvas() {
             collapsedSize={6}
             onCollapse={() => setChatCollapsed(true)}
             onExpand={() => setChatCollapsed(false)}
+            onResize={(size) => setChatSize(size)}
             className="min-h-10"
           >
             <ChatDock
               collapsed={chatCollapsed}
-              onToggleCollapsed={() => {
+              expanded={chatExpanded}
+              onToggleSize={() => {
                 const panel = chatPanel.current;
                 if (!panel) return;
-                if (panel.isCollapsed()) panel.expand(CHAT_DEFAULT);
-                else panel.collapse();
-              }}
-              onMaximize={() => {
-                const panel = chatPanel.current;
-                if (!panel) return;
-                if (panel.isCollapsed()) panel.expand(CHAT_DEFAULT);
-                panel.resize(panel.getSize() >= CHAT_MAX - 1 ? CHAT_DEFAULT : CHAT_MAX);
+                // One arrow: up grows the chat to the tall size, down returns it to normal.
+                if (panel.isCollapsed()) panel.expand(CHAT_MAX);
+                panel.resize(chatExpanded ? CHAT_DEFAULT : CHAT_MAX);
               }}
             />
           </ResizablePanel>

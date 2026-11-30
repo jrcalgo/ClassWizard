@@ -35,7 +35,6 @@ export interface Audit {
 export interface AuditResponse {
   session_id: string;
   audit: Audit;
-  audit_id?: string | null;
 }
 
 export interface Occupation {
@@ -43,8 +42,15 @@ export interface Occupation {
   title: string;
 }
 
+/** A career group: a SOC job family, or a computing sub-group inside one. */
+export interface OccupationGroup {
+  name: string;
+  occupations?: Occupation[];
+  subgroups?: { name: string; occupations: Occupation[] }[];
+}
+
 export interface OccupationsResponse {
-  categories: { name: string; occupations: Occupation[] }[];
+  groups: OccupationGroup[];
 }
 
 export type ScoringMethod = "cosine_similarity" | "spark_hybrid" | "spark_blended";
@@ -58,7 +64,8 @@ export interface Recommendation {
   score_by_occupation?: Record<string, number>;
   similarity_by_occupation?: Record<string, number>;
   scoring_method?: ScoringMethod;
-  prerequisites?: { code: string; met: boolean }[];
+  /** `met` is absent on saved searches (it would reveal courses taken). */
+  prerequisites?: { code: string; met?: boolean }[];
 }
 
 export interface RecommendResponse {
@@ -111,9 +118,9 @@ export interface PlanPrefs {
 
 export interface AppConfig {
   chat_mode: "explain" | "chat";
+  accounts_enabled: boolean;
   google_enabled: boolean;
   email_enabled: boolean;
-  audit_persistence: boolean;
 }
 
 export interface User {
@@ -126,39 +133,16 @@ export interface User {
   created_at: string | null;
 }
 
-export interface AuditSummary {
-  major?: string;
-  catalog_year?: string;
-  credits_applied?: number | string;
-  credits_required?: number | string;
-  courses_completed_count?: number;
-  courses_in_progress_count?: number;
-  courses_preregistered_count?: number;
-  courses_not_taken_count?: number;
-}
-
-export interface SavedAudit {
-  id: string;
-  filename: string | null;
-  summary: AuditSummary;
-  created_at: string;
-}
-
 export interface SavedSearch {
   id: string;
-  audit_id: string | null;
   soc_codes: string[];
-  prefs: Partial<PlanPrefs>;
-  audit_summary: AuditSummary | null;
+  prefs: Partial<Omit<PlanPrefs, "filename">>;
   message_count: number;
   created_at: string;
   recommendation?: RecommendResponse | null;
 }
 
 export interface RestoreResponse {
-  session_id: string;
-  audit: Audit;
-  audit_id: string;
   search: SavedSearch & { recommendation: RecommendResponse | null };
   messages: ChatMessage[];
 }

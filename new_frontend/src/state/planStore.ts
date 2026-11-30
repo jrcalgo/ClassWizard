@@ -9,6 +9,8 @@ export interface Plan {
   recommendation: RecommendResponse | null;
   recommendError: string | null;
   searchId: string | null;
+  /** A reopened saved search: no audit is stored, so questions wait for a re-upload. */
+  needsAudit?: boolean;
 }
 
 interface PlanState {
@@ -20,7 +22,7 @@ interface PlanState {
 
   // Search form
   pendingFile: File | null; // chosen but not uploaded yet
-  uploadedFile: File | null; // last uploaded PDF, kept in memory to save it after signing in
+  fileRemoved: boolean; // X pressed on an uploaded file: show the drop box, keep results
   selectedCareers: Record<string, string>; // soc_code -> title
   credits: number;
   includeSummer: boolean;
@@ -29,7 +31,6 @@ interface PlanState {
   // Audit session (Redis-backed on the server)
   sessionId: string | null;
   audit: Audit | null;
-  auditId: string | null; // saved encrypted copy, signed-in users only
   filename: string | null;
 
   // Results
@@ -49,7 +50,8 @@ interface PlanState {
   setCredits: (credits: number) => void;
   setIncludeSummer: (value: boolean) => void;
   setPriority: (priority: Priority) => void;
-  setAuditSession: (session: { sessionId: string; audit: Audit; auditId: string | null; filename: string | null }) => void;
+  setAuditSession: (session: { sessionId: string; audit: Audit; filename: string | null }) => void;
+  setFileRemoved: (value: boolean) => void;
   setPlan: (plan: Plan | null) => void;
   setMessages: (messages: ChatMessage[]) => void;
   appendMessage: (message: ChatMessage) => void;
@@ -66,7 +68,7 @@ export const usePlanStore = create<PlanState>((set) => ({
   conceptOpen: false,
 
   pendingFile: null,
-  uploadedFile: null,
+  fileRemoved: false,
   selectedCareers: {},
   credits: 15,
   includeSummer: true,
@@ -74,7 +76,6 @@ export const usePlanStore = create<PlanState>((set) => ({
 
   sessionId: null,
   audit: null,
-  auditId: null,
   filename: null,
 
   plan: null,
@@ -106,7 +107,8 @@ export const usePlanStore = create<PlanState>((set) => ({
   setCredits: (credits) => set({ credits }),
   setIncludeSummer: (includeSummer) => set({ includeSummer }),
   setPriority: (priority) => set({ priority }),
-  setAuditSession: ({ sessionId, audit, auditId, filename }) => set({ sessionId, audit, auditId, filename }),
+  setAuditSession: ({ sessionId, audit, filename }) => set({ sessionId, audit, filename, fileRemoved: false }),
+  setFileRemoved: (fileRemoved) => set({ fileRemoved }),
   setPlan: (plan) => set({ plan }),
   setMessages: (messages) => set({ messages }),
   appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
@@ -116,9 +118,8 @@ export const usePlanStore = create<PlanState>((set) => ({
     set({
       sessionId: null,
       audit: null,
-      auditId: null,
       filename: null,
-      uploadedFile: null,
+      fileRemoved: false,
       plan: null,
       messages: [],
       replying: false,

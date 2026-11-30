@@ -31,3 +31,8 @@ export function safeStorageSet(key: string, value: string): void {
     // Private windows or blocked storage: the preference just won't persist.
   }
 }
+
+/** Reload the app from its start screen (used by the logo). */
+export function reloadApp(): void {
+  window.location.assign("/");
+}

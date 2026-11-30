@@ -1,4 +1,4 @@
-"""Postgres connections for account code. One function so tests can swap it."""
+"""Connections to the separate accounts database (ACCOUNTS_DATABASE_URL)."""
 
 from __future__ import annotations
 
@@ -8,5 +8,9 @@ import psycopg
 from psycopg.rows import dict_row
 
 
+def url() -> str:
+    return os.environ["ACCOUNTS_DATABASE_URL"]
+
+
 def connect() -> psycopg.Connection:
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+    return psycopg.connect(url(), row_factory=dict_row, connect_timeout=5)

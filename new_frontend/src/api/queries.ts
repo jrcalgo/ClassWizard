@@ -9,7 +9,6 @@ export const keys = {
   conceptCourses: ["concept-maps"] as const,
   conceptMap: (code: string) => ["concept-maps", code] as const,
   searches: ["me", "searches"] as const,
-  audits: ["me", "audits"] as const,
   activity: ["me", "activity"] as const,
 };
 
@@ -54,15 +53,6 @@ export function useSearches(enabled: boolean, limit = 30) {
     queryFn: () => endpoints.listSearches(limit),
     enabled,
     select: (data) => data.searches,
-  });
-}
-
-export function useSavedAudits(enabled: boolean) {
-  return useQuery({
-    queryKey: keys.audits,
-    queryFn: endpoints.listSavedAudits,
-    enabled,
-    select: (data) => data.audits,
   });
 }
 

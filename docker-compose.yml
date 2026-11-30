@@ -19,6 +19,24 @@ services:
       retries: 30
       start_period: 10s
 
+  # Account data only (users, sessions, saved searches, chat, activity), kept
+  # apart from the course database in its own volume. Every value is encrypted
+  # per user by the backend; the keys live in the separate accounts-keys volume.
+  # DegreeWorks audits are never stored here.
+  accounts-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${ACCOUNTS_DB_USER:-accounts}
+      POSTGRES_PASSWORD: ${ACCOUNTS_DB_PASSWORD:-accounts}
+      POSTGRES_DB: ${ACCOUNTS_DB_NAME:-accounts}
+    volumes:
+      - accountsdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
   redis:
     image: redis:7-alpine
     command:
@@ -97,6 +115,8 @@ services:
       mailpit:
         condition: service_started
         required: false
+      accounts-db:
+        condition: service_healthy
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-classwizard}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-classwizard}
@@ -137,9 +157,10 @@ services:
       # links, Google redirect URI, CSRF origin check).
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8501}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
-      SESSION_SECRET: ${SESSION_SECRET:-}
-      # Fernet key(s) encrypting saved audits; empty disables saving audits.
-      AUDIT_ENCRYPTION_KEY: ${AUDIT_ENCRYPTION_KEY:-}
+      # Separate accounts database; its encryption keys are generated on first
+      # boot into the accounts-keys volume (back both volumes up together).
+      ACCOUNTS_DATABASE_URL: postgresql://${ACCOUNTS_DB_USER:-accounts}:${ACCOUNTS_DB_PASSWORD:-accounts}@accounts-db:5432/${ACCOUNTS_DB_NAME:-accounts}
+      ACCOUNTS_KEY_DIR: /var/lib/classwizard/keys
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Defaults deliver to the bundled Mailpit container.
@@ -168,6 +189,7 @@ services:
       # Parquet tables written by ai.recommendations.spark_jobs
       - ./data/lake:/data/lake
       - ./data/syllabCMap:/data/syllabCMap:ro
+      - accounts-keys:/var/lib/classwizard/keys
       - ${CLAUDE_HOME:-${HOME}/.claude}:/opt/claude:ro
       - ${CODEX_HOME:-${HOME}/.codex}:/opt/codex
       - ${GITHUB_COPILOT_TOKEN_DIR:-./data/copilot-token}:/opt/copilot-token
@@ -200,3 +222,5 @@ services:
 volumes:
   pgdata:
   ollama:
+  accountsdata:
+  accounts-keys:

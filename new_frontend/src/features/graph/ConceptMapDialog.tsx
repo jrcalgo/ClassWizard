@@ -18,16 +18,22 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useConceptMap, useConceptMapCourses } from "@/api/queries";
 import type { ConceptNode } from "@/api/types";
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
-import { defaultConceptCourse } from "@/lib/plan";
+import { conceptMapSections, defaultConceptCourse, type ConceptSections } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
 import { useThemeStore } from "@/theme/theme";
 
 import { PREDICATE_LABEL, layoutConceptMap } from "./conceptLayout";
+
+/** A theme token ("R G B" on :root) as a concrete colour string. */
+function themeColor(token: string, alpha = 1): string {
+  const rgb = getComputedStyle(document.documentElement).getPropertyValue(token).trim().split(/\s+/).join(", ");
+  return alpha === 1 ? `rgb(${rgb})` : `rgba(${rgb}, ${alpha})`;
+}
 
 type ConceptFlowNode = Node<ConceptNode & { width: number } & Record<string, unknown>>;
 
@@ -52,8 +58,20 @@ const ConceptNodeView = memo(function ConceptNodeView({ data }: NodeProps<Concep
 
 const nodeTypes = { concept: ConceptNodeView };
 
-function CoursePicker({ courses, value, onChange }: { courses: string[]; value: string | null; onChange: (c: string) => void }) {
+function CoursePicker({
+  sections,
+  value,
+  onChange,
+}: {
+  sections: ConceptSections;
+  value: string | null;
+  onChange: (c: string) => void;
+}) {
   const [open, setOpen] = useState(false);
+  const groups = [
+    { heading: "Audited", courses: sections.audited },
+    { heading: "Recommended", courses: sections.recommended },
+  ].filter((g) => g.courses.length);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -63,22 +81,27 @@ function CoursePicker({ courses, value, onChange }: { courses: string[]; value: 
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-64">
-        <Command>
+        {/* Plain substring match: "2214" should find ITSC 2214 only, not loose letter matches. */}
+        <Command filter={(itemValue, search) => (itemValue.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
           <CommandInput placeholder="Search course concept maps…" />
           <CommandList>
             <CommandEmpty>No course found.</CommandEmpty>
-            {courses.map((course) => (
-              <CommandItem
-                key={course}
-                value={course.replace(/_/g, " ")}
-                onSelect={() => {
-                  onChange(course);
-                  setOpen(false);
-                }}
-              >
-                <Check className={cn("h-4 w-4", course === value ? "opacity-100" : "opacity-0")} />
-                {course.replace(/_/g, " ")}
-              </CommandItem>
+            {groups.map((group) => (
+              <CommandGroup key={group.heading} heading={`${group.heading} (${group.courses.length})`}>
+                {group.courses.map((course) => (
+                  <CommandItem
+                    key={course}
+                    value={`${group.heading} ${course.replace(/_/g, " ")}`}
+                    onSelect={() => {
+                      onChange(course);
+                      setOpen(false);
+                    }}
+                  >
+                    <Check className={cn("h-4 w-4", course === value ? "opacity-100" : "opacity-0")} />
+                    {course.replace(/_/g, " ")}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
             ))}
           </CommandList>
         </Command>
@@ -90,13 +113,29 @@ function CoursePicker({ courses, value, onChange }: { courses: string[]; value: 
 function ConceptCanvas({ course }: { course: string }) {
   const { data, isLoading, error } = useConceptMap(course);
   const resolved = useThemeStore((s) => s.resolved);
+  // The minimap writes colours into SVG attributes, where CSS variables don't
+  // resolve, so read the theme's actual values.
+  const mini = useMemo(
+    () => ({ node: themeColor("--cw-muted"), stroke: themeColor("--cw-green"), mask: themeColor("--cw-bg", 0.55) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when the theme flips
+    [resolved],
+  );
 
   const { nodes, edges } = useMemo(() => {
     if (!data) return { nodes: [] as ConceptFlowNode[], edges: [] as Edge[] };
     const positions = layoutConceptMap(data);
     const flowNodes: ConceptFlowNode[] = data.nodes.map((node) => {
       const p = positions.get(node.id) ?? { x: 0, y: 0, width: 140, height: 30 };
-      return { id: node.id, type: "concept", position: { x: p.x, y: p.y }, data: { ...node, width: p.width } };
+      // width/height let the minimap draw nodes (it never sees measured sizes,
+      // since these nodes are display-only and not fed back through onNodesChange).
+      return {
+        id: node.id,
+        type: "concept",
+        position: { x: p.x, y: p.y },
+        width: p.width,
+        height: p.height,
+        data: { ...node, width: p.width },
+      };
     });
     const flowEdges: Edge[] = data.edges.map((edge) => ({
       id: edge.id,
@@ -143,11 +182,11 @@ function ConceptCanvas({ course }: { course: string }) {
       <MiniMap
         pannable
         zoomable
-        nodeColor="rgb(var(--cw-muted))"
-        nodeStrokeColor="rgb(var(--cw-green))"
+        nodeColor={mini.node}
+        nodeStrokeColor={mini.stroke}
         nodeStrokeWidth={2}
         nodeBorderRadius={4}
-        maskColor="rgb(var(--cw-bg) / 0.55)"
+        maskColor={mini.mask}
         className="hidden sm:block"
       />
     </ReactFlow>
@@ -163,10 +202,15 @@ export function ConceptMapDialog() {
   const audit = usePlanStore((s) => s.audit);
   const { data: courses = [], isLoading } = useConceptMapCourses();
 
+  // Only the plan's own courses are offered: recommended, then the audit's courses.
+  const sections = useMemo(
+    () => conceptMapSections(courses, plan?.recommendation ?? null, audit),
+    [courses, plan, audit],
+  );
   const course = useMemo(() => {
-    if (requested && courses.includes(requested)) return requested;
-    return defaultConceptCourse(courses, plan?.recommendation ?? null, audit);
-  }, [requested, courses, plan, audit]);
+    if (requested && (sections.recommended.includes(requested) || sections.audited.includes(requested))) return requested;
+    return defaultConceptCourse(sections);
+  }, [requested, sections]);
 
   useEffect(() => {
     if (open && course && course !== requested) openConceptMap(course);
@@ -182,7 +226,7 @@ export function ConceptMapDialog() {
               Scroll to zoom, drag to pan. Dashed outlines indicate inferred concepts.
             </DialogDescription>
           </div>
-          <CoursePicker courses={courses} value={course} onChange={(c) => openConceptMap(c)} />
+          <CoursePicker sections={sections} value={course} onChange={(c) => openConceptMap(c)} />
         </DialogHeader>
         <div className="mx-5 mb-5 min-h-0 flex-1 overflow-hidden rounded-zone border bg-bg">
           {isLoading ? (
@@ -195,7 +239,7 @@ export function ConceptMapDialog() {
             </ReactFlowProvider>
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-muted">
-              No course concept maps were found.
+              None of your recommended or audited courses has a concept map yet.
             </div>
           )}
         </div>

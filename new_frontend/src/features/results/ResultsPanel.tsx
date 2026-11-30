@@ -36,7 +36,9 @@ function Recommended() {
         {rows.map((row) => {
           const best = bestOccupation(row);
           const hasMap = available.has(mapKey(row.code));
-          const unmet = (row.prerequisites ?? []).filter((p) => !p.met).map((p) => p.code);
+          // `met` is unknown on a reopened search until the PDF is uploaded again.
+          const unmet = (row.prerequisites ?? []).filter((p) => p.met === false).map((p) => p.code);
+          const blocks = row.requirement_blocks ?? [];
           return (
             <li key={row.code} className="rounded-btn border bg-card-alt p-3 text-sm">
               <div className="flex flex-wrap items-baseline gap-x-2">
@@ -56,8 +58,12 @@ function Recommended() {
                 </span>
               </div>
               <p className="mt-1 text-muted">
-                {matchLabel(row.score, top)} for {best ? (titles[best] ?? best) : "selected careers"} · satisfies{" "}
-                {row.requirement_blocks.length ? row.requirement_blocks.join(", ") : "a listed requirement"}
+                {matchLabel(row.score, top)} for {best ? (titles[best] ?? best) : "selected careers"}
+                {blocks.length
+                  ? ` · satisfies ${blocks.join(", ")}`
+                  : plan.needsAudit
+                    ? ""
+                    : " · satisfies a listed requirement"}
               </p>
               {unmet.length > 0 && (
                 <p className="mt-1 text-xs text-muted">

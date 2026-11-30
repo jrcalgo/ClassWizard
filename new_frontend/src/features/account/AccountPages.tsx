@@ -8,8 +8,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ApiError } from "@/api/client";
-import { changePassword, deleteAccount, deleteSavedAudit, deleteSearch, updateProfile } from "@/api/endpoints";
-import { keys, markSignedOut, useActivity, useMe, useSavedAudits, useSearches } from "@/api/queries";
+import { changePassword, deleteAccount, deleteSearch, updateProfile } from "@/api/endpoints";
+import { keys, markSignedOut, useActivity, useMe, useSearches } from "@/api/queries";
 import type { ActivityEvent, User } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,47 +169,6 @@ function PasswordForm({ user }: { user: User }) {
   );
 }
 
-function SavedAudits() {
-  const queryClient = useQueryClient();
-  const { data: audits, isLoading } = useSavedAudits(true);
-  const auditId = usePlanStore((s) => s.auditId);
-  if (isLoading) return <Spinner />;
-  if (!audits?.length) return <p className="text-sm text-muted">No saved audits. Audits you upload while signed in are saved here, encrypted.</p>;
-  return (
-    <ul className="divide-y rounded-btn border">
-      {audits.map((a) => (
-        <li key={a.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{a.filename ?? "Audit"}</p>
-            <p className="truncate text-xs text-muted">
-              {[a.summary.major, a.summary.catalog_year].filter(Boolean).join(" · ")} · uploaded {formatDateTime(a.created_at)}
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Delete ${a.filename ?? "audit"}`}
-            title="Delete this saved audit"
-            onClick={async () => {
-              if (!window.confirm("Delete this saved audit? Searches that used it can no longer be reopened.")) return;
-              try {
-                await deleteSavedAudit(a.id);
-                if (auditId === a.id) usePlanStore.setState({ auditId: null });
-                void queryClient.invalidateQueries({ queryKey: ["me"] });
-                toast.success("Saved audit deleted.");
-              } catch (err) {
-                toast.error(errorText(err, "The audit could not be deleted."));
-              }
-            }}
-          >
-            <Trash2 className="text-danger" />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function DeleteAccount({ user }: { user: User }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -236,7 +195,7 @@ function DeleteAccount({ user }: { user: User }) {
               // Leave the account page first, or its signed-out redirect sends us to /login.
               navigate("/");
               markSignedOut(queryClient);
-              usePlanStore.setState({ auditId: null, plan: null, messages: [] });
+              usePlanStore.setState({ plan: null, messages: [] });
               toast.success("Your account and all of its data were deleted.");
             } catch (err) {
               toast.error(errorText(err, "The account could not be deleted."));
@@ -261,9 +220,6 @@ export function AccountPage() {
           </Section>
           <Section title="Password" description={user.has_password ? undefined : "You sign in with Google. Set a password to also sign in with your email."}>
             <PasswordForm user={user} />
-          </Section>
-          <Section title="Saved audits" description="Encrypted copies of DegreeWorks audits you uploaded while signed in.">
-            <SavedAudits />
           </Section>
           <Section title="Delete account">
             <DeleteAccount user={user} />
@@ -298,17 +254,15 @@ export function HistoryPage() {
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     <Clock className="h-3 w-3" /> {formatDateTime(s.created_at)}
-                    {s.audit_summary?.major && <span>· {s.audit_summary.major}</span>}
                     {s.prefs.credits && <span>· {s.prefs.credits} credits</span>}
                     {s.prefs.priority && <span>· {s.prefs.priority}</span>}
                     <span>· {s.message_count} message(s)</span>
-                    {!s.audit_id && <span className="text-gold">· audit deleted</span>}
                   </p>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={busy !== null || !s.audit_id}
+                  disabled={busy !== null}
                   onClick={async () => {
                     setBusy(s.id);
                     const ok = await restore(s.id);
@@ -353,9 +307,7 @@ const EVENT_LABELS: Record<string, string> = {
   password_reset_requested: "Requested a password reset",
   password_reset: "Reset password",
   profile_update: "Updated profile",
-  audit_upload: "Uploaded an audit",
-  audit_load: "Reused a saved audit",
-  audit_delete: "Deleted a saved audit",
+  audit_upload: "Uploaded an audit (not saved)",
   search: "Ran a search",
   search_restore: "Reopened a search",
   search_delete: "Deleted a search",

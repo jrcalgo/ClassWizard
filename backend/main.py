@@ -21,13 +21,14 @@ from ai.nlp.explanations.rag import (
 from ai.nlp.explanations.retrieval import retrieve_evidence
 from ai.recommendations.ranking import MissingVectors, UnsupportedAudit, audit_level, recommend
 from backend import concept_maps
+from backend.careers import build_groups, known_soc_codes
 from backend.accounts.csrf import OriginCheckMiddleware
 from backend.accounts.routes import (
     auth_router,
     config_router,
     log_question,
     me_router,
-    persist_audit,
+    log_audit_upload,
     persist_search,
 )
 from backend.accounts.sessions import current_user_optional
@@ -61,35 +62,6 @@ app.include_router(auth_router)
 app.include_router(me_router)
 app.include_router(concept_maps.router)
 
-# Computer science and IT roles only. Order is the menu order.
-OCCUPATION_CATEGORIES = [
-    (
-        "Software and programming",
-        ["15-1251.00", "15-1252.00", "15-1253.00", "15-1299.08"],
-    ),
-    (
-        "Web and interface",
-        ["15-1254.00", "15-1255.00", "15-1255.01", "15-1299.01"],
-    ),
-    (
-        "Data and databases",
-        ["15-1242.00", "15-1243.00", "15-1243.01", "15-2051.00", "15-2051.01"],
-    ),
-    (
-        "Networks and systems",
-        ["15-1231.00", "15-1232.00", "15-1241.00", "15-1244.00"],
-    ),
-    (
-        "Security",
-        ["15-1212.00", "15-1299.04", "15-1299.05", "15-1299.06"],
-    ),
-    (
-        "IT management and analysis",
-        ["11-3021.00", "15-1211.00", "15-1221.00", "15-1299.09"],
-    ),
-]
-
-
 @app.get("/health")
 def health():
     try:
@@ -108,33 +80,15 @@ def health():
 
 @app.get("/occupations")
 def occupations():
-    codes = [code for _, group in OCCUPATION_CATEGORIES for code in group]
+    """Every career, grouped by SOC job family (see backend/careers.py)."""
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-            rows = conn.execute(
-                """
-                SELECT soc_code, title
-                FROM occupations
-                WHERE soc_code = ANY(%s)
-                """,
-                (codes,),
-            ).fetchall()
+            rows = conn.execute("SELECT soc_code, title FROM occupations").fetchall()
     except Exception:
         return JSONResponse({"detail": "occupations unavailable"}, status_code=503)
-    titles = {soc: title for soc, title in rows}
-    categories = []
-    for name, group in OCCUPATION_CATEGORIES:
-        items = [
-            {"soc_code": code, "title": titles[code]}
-            for code in group
-            if code in titles
-        ]
-        items.sort(key=lambda item: item["title"])
-        categories.append({"name": name, "occupations": items})
-    return {"categories": categories}
+    return {"groups": build_groups([(soc, title) for soc, title in rows])}
 
 
-_CURATED_SOC = {code for _, group in OCCUPATION_CATEGORIES for code in group}
 _MAX_CAREERS = 5
 _MAX_LIMIT = 25
 
@@ -145,9 +99,7 @@ class RecommendRequest(BaseModel):
     session_id: str
     soc_codes: list[str]
     limit: int = 10
-    # Signed-in users only: link the saved search to its saved audit and keep the
-    # page's preferences with it. Ignored for anonymous requests.
-    audit_id: str | None = None
+    # Signed-in users only: kept with the saved search (never the audit itself).
     prefs: dict | None = None
 
 
@@ -175,7 +127,7 @@ def post_recommend(
         return JSONResponse({"detail": str(exc)}, status_code=409)
     except psycopg.Error:
         return JSONResponse({"detail": "database unavailable"}, status_code=503)
-    search_id = persist_search(user, request, body.audit_id, soc_codes, body.prefs, result)
+    search_id = persist_search(user, request, soc_codes, body.prefs, result)
     return {"session_id": token, **result, "search_id": search_id}
 
 
@@ -190,7 +142,11 @@ def _session_and_careers(session_id: str, soc_codes: list[str]):
     soc_codes = list(dict.fromkeys(soc_codes))  # drop repeats, keep order
     if not soc_codes or len(soc_codes) > _MAX_CAREERS:
         return JSONResponse({"detail": f"choose 1 to {_MAX_CAREERS} careers"}, status_code=422)
-    if any(code not in _CURATED_SOC for code in soc_codes):
+    try:
+        known = known_soc_codes()
+    except Exception:
+        return JSONResponse({"detail": "database unavailable"}, status_code=503)
+    if any(code not in known for code in soc_codes):
         return JSONResponse({"detail": "unknown career"}, status_code=422)
     try:
         audit = load_audit(token)
@@ -309,9 +265,9 @@ async def post_audit(
         save_audit(token, audit)
     except Exception:
         return JSONResponse({"detail": "audit cache unavailable"}, status_code=503)
-    # Signed-in users also get an encrypted copy in Postgres (None when anonymous).
-    audit_id = persist_audit(user, request, file.filename, audit)
-    return {"session_id": token, "audit": audit, "audit_id": audit_id}
+    # Audits are never stored for accounts; signed-in users only get an activity entry.
+    log_audit_upload(user, request)
+    return {"session_id": token, "audit": audit}
 
 
 @app.get("/audit/{session_id}")

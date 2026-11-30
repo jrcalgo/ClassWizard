@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, MessageSquareText, SendHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, FileUp, MessageSquareText, SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
@@ -8,6 +8,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
+
+import { useContinueWithAudit } from "@/features/history/useRestore";
 
 import { MAX_QUESTION, useSendMessage } from "./useSendMessage";
 
@@ -54,13 +56,46 @@ function Bubble({ message }: { message: ChatMessage }) {
 
 interface ChatDockProps {
   collapsed: boolean;
-  onToggleCollapsed: () => void;
-  onMaximize: () => void;
+  /** At the tall size: the arrow points down and shrinks the chat back. */
+  expanded: boolean;
+  onToggleSize: () => void;
 }
 
-export function ChatDock({ collapsed, onToggleCollapsed, onMaximize }: ChatDockProps) {
+/** Shown on a reopened saved search: no audit is stored, so ask for the PDF again. */
+function AuditNeeded() {
+  const continueWithAudit = useContinueWithAudit();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t bg-gold/10 px-3 py-2 text-sm" role="status">
+      <FileUp className="h-4 w-4 shrink-0 text-gold" />
+      <span className="flex-1">Upload your DegreeWorks PDF to continue this conversation.</span>
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        aria-label="Upload DegreeWorks PDF to continue"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          await continueWithAudit(file);
+          setBusy(false);
+        }}
+      />
+      <Button size="sm" onClick={() => input.current?.click()} disabled={busy}>
+        {busy ? <Spinner /> : <FileUp />} Upload PDF
+      </Button>
+    </div>
+  );
+}
+
+export function ChatDock({ collapsed, expanded, onToggleSize }: ChatDockProps) {
   const messages = usePlanStore((s) => s.messages);
   const replying = usePlanStore((s) => s.replying);
+  const needsAudit = usePlanStore((s) => Boolean(s.plan?.needsAudit));
   const send = useSendMessage();
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
@@ -72,7 +107,7 @@ export function ChatDock({ collapsed, onToggleCollapsed, onMaximize }: ChatDockP
 
   const submit = () => {
     const text = draft.trim();
-    if (!text || replying) return;
+    if (!text || replying || needsAudit) return;
     setDraft("");
     void send(text);
   };
@@ -83,21 +118,17 @@ export function ChatDock({ collapsed, onToggleCollapsed, onMaximize }: ChatDockP
         <MessageSquareText className="h-4 w-4 text-green" />
         <h2 className="text-sm font-bold">Plan assistant</h2>
         {replying && collapsed && <Spinner className="text-muted" />}
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onMaximize} aria-label="Expand chat" title="Expand chat">
-            <ChevronUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={onToggleCollapsed}
-            aria-label={collapsed ? "Show chat" : "Minimize chat"}
-            title={collapsed ? "Show chat" : "Minimize chat"}
-          >
-            {collapsed ? <ChevronUp /> : <ChevronDown />}
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto h-7 w-7"
+          onClick={onToggleSize}
+          aria-label={expanded ? "Shrink chat" : "Expand chat"}
+          title={expanded ? "Shrink chat" : "Expand chat"}
+          data-state={expanded ? "expanded" : "normal"}
+        >
+          {expanded ? <ChevronDown /> : <ChevronUp />}
+        </Button>
       </header>
       {!collapsed && (
         <>
@@ -111,6 +142,7 @@ export function ChatDock({ collapsed, onToggleCollapsed, onMaximize }: ChatDockP
               </div>
             )}
           </div>
+          {needsAudit && <AuditNeeded />}
           <form
             className="flex shrink-0 items-end gap-2 border-t p-2.5"
             onSubmit={(e) => {
@@ -128,11 +160,12 @@ export function ChatDock({ collapsed, onToggleCollapsed, onMaximize }: ChatDockP
                 }
               }}
               rows={1}
-              placeholder="Ask about this plan"
+              disabled={needsAudit}
+              placeholder={needsAudit ? "Upload your PDF to ask more questions" : "Ask about this plan"}
               aria-label="Ask about this plan"
               className="max-h-28 min-h-10 flex-1 resize-none rounded-btn border bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-green"
             />
-            <Button type="submit" size="icon" className="h-10 w-10" disabled={!draft.trim() || replying} aria-label="Send">
+            <Button type="submit" size="icon" className="h-10 w-10" disabled={!draft.trim() || replying || needsAudit} aria-label="Send">
               <SendHorizontal />
             </Button>
           </form>

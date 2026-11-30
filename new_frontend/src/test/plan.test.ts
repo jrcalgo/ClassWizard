@@ -5,6 +5,7 @@ import {
   auditSummary,
   careerLabel,
   chatErrorMessage,
+  conceptMapSections,
   defaultConceptCourse,
   explainErrorMessage,
   explainMessage,
@@ -133,15 +134,22 @@ describe("explainMessage", () => {
   });
 });
 
-describe("defaultConceptCourse", () => {
-  const courses = ["AAHP_3701", "ITSC_2214", "ITSC_3160", "ITSC_3155"];
-  it("prefers recommendations, then audit courses, then ITSC 3160", () => {
-    expect(defaultConceptCourse(courses, { recommendations: [{ code: "ITSC 3155" }] } as RecommendResponse, audit)).toBe(
-      "ITSC_3155",
-    );
-    expect(defaultConceptCourse(courses, null, audit)).toBe("ITSC_2214");
-    expect(defaultConceptCourse(courses, null, null)).toBe("ITSC_3160");
-    expect(defaultConceptCourse(["AAHP_3701"], null, null)).toBe("AAHP_3701");
-    expect(defaultConceptCourse([], null, null)).toBeNull();
+describe("concept map picker sections", () => {
+  const courses = ["AAHP_3701", "ITSC_1212", "ITSC_2214", "ITSC_3160", "ITSC_3155"];
+  it("lists only recommended and audited courses that have maps", () => {
+    const result = { recommendations: [{ code: "ITSC 3155" }, { code: "ITSC 9999" }] } as RecommendResponse;
+    const sections = conceptMapSections(courses, result, audit);
+    expect(sections).toEqual({ recommended: ["ITSC_3155"], audited: ["ITSC_2214", "ITSC_1212"] });
+    expect(sections.recommended).not.toContain("AAHP_3701");
+    expect(defaultConceptCourse(sections)).toBe("ITSC_3155");
+  });
+
+  it("shows a course once, under Recommended, and copes without an audit", () => {
+    const result = { recommendations: [{ code: "ITSC 2214" }] } as RecommendResponse;
+    expect(conceptMapSections(courses, result, audit)).toEqual({ recommended: ["ITSC_2214"], audited: ["ITSC_1212"] });
+    const none = conceptMapSections(courses, result, null);
+    expect(none).toEqual({ recommended: ["ITSC_2214"], audited: [] });
+    expect(defaultConceptCourse({ recommended: [], audited: [] })).toBeNull();
+    expect(defaultConceptCourse({ recommended: [], audited: ["ITSC_1212"] })).toBe("ITSC_1212");
   });
 });

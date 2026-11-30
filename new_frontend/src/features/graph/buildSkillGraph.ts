@@ -55,13 +55,15 @@ export function buildSkillGraph(
     data: { kind: "career", label: career.title, subtitle: career.soc_code },
   }));
 
-  if (!rows.length || !audit) {
+  if (!rows.length) {
     return sampleGraph(careerNodes);
   }
 
+  // Without an audit (a reopened saved search before the PDF is re-uploaded) the
+  // current-courses column is simply empty: accounts never store courses taken.
   const taken: { code: string; title?: string; status: string }[] = [];
-  for (const course of audit.courses_in_progress ?? []) taken.push({ ...course, status: "In progress" });
-  for (const course of audit.courses_completed ?? []) taken.push({ ...course, status: "Completed" });
+  for (const course of audit?.courses_in_progress ?? []) taken.push({ ...course, status: "In progress" });
+  for (const course of audit?.courses_completed ?? []) taken.push({ ...course, status: "Completed" });
   const prereqCodes = new Set(rows.flatMap((r) => (r.prerequisites ?? []).map((p) => p.code)));
   const maxCurrent = Math.max(3, neededCount);
   const current = taken.filter((c) => prereqCodes.has(c.code)).slice(0, maxCurrent);

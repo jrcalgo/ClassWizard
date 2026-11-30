@@ -8,7 +8,7 @@ ClassWizard runs with Docker Compose. Docker is the only thing you need to insta
    ```bash
    cp .env.example .env
    ```
-   For accounts, also set `SESSION_SECRET` and `AUDIT_ENCRYPTION_KEY` (the commands to generate them are in `.env.example`). Leaving `AUDIT_ENCRYPTION_KEY` empty keeps sign-in working but never saves audits.
+   Accounts need no keys in `.env`: they are generated on first boot (see [Accounts and email](#accounts-and-email)). Set `ACCOUNTS_DB_PASSWORD` for the accounts database.
 2. Give Docker Desktop 8 GB of memory or more (Settings > Resources) for the default `qwen3:8b` model. With less, pick a smaller model (see [Chatbot model](#chatbot-model)).
 
 To use a hosted model (OpenRouter) instead, see "Optional: hosted model" in the README.
@@ -27,10 +27,43 @@ When it's ready, `curl http://127.0.0.1:8000/health` returns `OK`. Then open htt
 ## Accounts and email
 
 - **Public address.** Set `PUBLIC_BASE_URL` to the address people open, e.g. `https://classwizard.example.edu`. It is used for email links and the Google redirect, and it decides whether the session cookie is `Secure`. State-changing requests from any other origin are refused. Add extra origins to `ALLOWED_ORIGINS` if you need them.
-- **Google sign-in.** Create an OAuth client ID of type *Web application* in Google Cloud Console. Add `${PUBLIC_BASE_URL}/api/auth/google/callback` as an authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- **Google sign-in.** See [Google sign-in](#google-sign-in) below.
 - **Real email.** Point `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` at your mail server. Set `SMTP_STARTTLS=1` (port 587) or `SMTP_SSL=1` (port 465), and skip the dev inbox with `--scale mailpit=0`.
-- **Encryption keys.** Saved audits are encrypted with `AUDIT_ENCRYPTION_KEY`. Losing the key makes saved audits unreadable; searches and history stay. To rotate the key, set `AUDIT_ENCRYPTION_KEY=new,old`.
-- **What is stored.** Passwords are hashed with scrypt. Sessions are stored as SHA-256 hashes of the cookie value. The account tables are created by `backend/accounts_schema.sql` on every boot.
+- **Separate database.** Accounts live in their own Postgres service, `accounts-db`, in the `accountsdata` volume. The course database holds no account data. Its old account tables are dropped on boot.
+- **No audits.** DegreeWorks audits are never stored, for anyone. A saved search keeps the careers, preferences, recommended courses (without which prerequisites were met or which requirement each satisfies) and the conversation. The first chat message is saved without the file name or audit summary.
+- **Encryption.**
+  - Each user has a random salt, and their data key is derived from it with HKDF-SHA256 and a master key.
+  - Every stored value is encrypted with AES-256-GCM, with a fresh nonce: email, display name, searches, chat, activity, IP addresses and user agents.
+  - Values that must be looked up (email, Google account id, session and email tokens) are stored only as HMAC-SHA256 under a separate secret key.
+  - Passwords are hashed with scrypt and a per-password salt.
+  - Only row ids, links between rows, and timestamps are plaintext.
+- **Keys.** The keys are generated on first boot into the `accounts-keys` volume, in `keys.json` with mode 600: the master key, the lookup key, and the Google sign-in state key.
+  - Back up `accounts-keys` together with `accountsdata`. Without the keys, the database is unreadable.
+  - `docker compose down -v` deletes both, which removes every account.
+- **If storage is down.** If the accounts database or the keys are unavailable, the app keeps working anonymously and hides **Sign in**.
+
+## Google sign-in
+
+Google sign-in needs an OAuth client from your own Google Cloud project. For local use, register `http://localhost:8501`. Add a deployed domain the same way, with its own `PUBLIC_BASE_URL`.
+
+1. Open <https://console.cloud.google.com/>, sign in, and create a project (for example "ClassWizard").
+2. Go to **APIs & Services → OAuth consent screen**:
+   1. Choose **External**.
+   2. Fill in the app name and the support and developer emails.
+   3. Keep the scopes `openid`, `email` and `profile` (the defaults are enough).
+   4. Under **Test users**, add every Gmail address that should be able to sign in while the app is in Testing mode.
+3. Go to **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - **Application type:** Web application.
+   - **Authorized JavaScript origins:** `http://localhost:8501`.
+   - **Authorized redirect URIs:** `http://localhost:8501/api/auth/google/callback`.
+4. Copy the client ID and secret into `.env`:
+   ```
+   GOOGLE_CLIENT_ID=....apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=...
+   ```
+5. Run `docker compose up -d backend`. `curl -s localhost:8501/api/config` should then report `"google_enabled": true`, and **Continue with Google** appears on the sign-in and sign-up screens.
+
+If Google shows `redirect_uri_mismatch`, the URI in step 3 must match `PUBLIC_BASE_URL` + `/api/auth/google/callback` exactly. That includes `localhost` vs `127.0.0.1` and the port.
 
 Independent background refresh and ALS supervisors publish hybrid ratings and then blended scores in `course_career_scores`. Compatible rating matrices reuse saved ALS predictions.
 

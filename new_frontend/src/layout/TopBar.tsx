@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { logOut } from "@/api/endpoints";
-import { markSignedOut, useMe } from "@/api/queries";
+import { markSignedOut, useConfig, useMe } from "@/api/queries";
+import { reloadApp } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -25,10 +26,13 @@ function initials(name: string | null, email: string): string {
 
 function AccountMenu() {
   const { data: user, isLoading } = useMe();
+  const { data: config } = useConfig();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   if (isLoading) return <div className="h-9 w-[84px]" aria-hidden />;
+  // Accounts storage down: the app stays usable anonymously, without Sign in.
+  if (!user && config && !config.accounts_enabled) return null;
   if (!user) {
     return (
       <Button onClick={() => navigate("/login")} className="px-4">
@@ -103,13 +107,22 @@ export function TopBar() {
       >
         <Menu className="!h-5 !w-5" />
       </Button>
-      <Link to="/" className="flex min-w-0 items-center gap-2.5">
+      <a
+        href="/"
+        className="flex min-w-0 items-center gap-2.5"
+        title="Start over"
+        onClick={(e) => {
+          // A full reload back to the empty start screen (the audit is discarded on pagehide).
+          e.preventDefault();
+          reloadApp();
+        }}
+      >
         <img src="/classwizard-logo.png" alt="" className="h-9 w-9 shrink-0" />
         <span className="min-w-0">
           <span className="block text-lg font-bold leading-5 tracking-tight">ClassWizard</span>
           <span className="hidden truncate text-xs text-muted sm:block">Career-aware course planning</span>
         </span>
-      </Link>
+      </a>
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
         <AccountMenu />

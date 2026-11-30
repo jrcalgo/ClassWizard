@@ -3,12 +3,17 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
-import { loadSavedAudit, restoreSearch } from "@/api/endpoints";
+import { restoreSearch, uploadAudit } from "@/api/endpoints";
 import { keys } from "@/api/queries";
 import type { PlanPrefs } from "@/api/types";
+import { enrichFromAudit, uploadErrorMessage } from "@/lib/plan";
 import { usePlanStore } from "@/state/planStore";
 
-/** Reopen a saved search: audit, careers, preferences, graph and chat. */
+/**
+ * Reopen a saved search: careers, preferences, recommended courses and chat.
+ * Accounts never store the audit, so the plan opens with `needsAudit` set and
+ * new questions wait until the PDF is uploaded again.
+ */
 export function useRestoreSearch() {
   const queryClient = useQueryClient();
   return useCallback(
@@ -18,20 +23,15 @@ export function useRestoreSearch() {
         const store = usePlanStore.getState();
         const saved = data.search.prefs ?? {};
         const prefs: PlanPrefs = {
-          filename: saved.filename ?? "saved audit",
+          filename: "your audit",
           careers: saved.careers ?? [],
           credits: saved.credits ?? 15,
           include_summer: saved.include_summer ?? true,
           priority: saved.priority ?? "Finish sooner",
         };
-        store.setAuditSession({
-          sessionId: data.session_id,
-          audit: data.audit,
-          auditId: data.audit_id,
-          filename: prefs.filename,
-        });
+        // The audit of the previous page is unrelated to this saved search.
+        store.clearAudit();
         store.setPendingFile(null);
-        usePlanStore.setState({ uploadedFile: null });
         store.setSelectedCareers(prefs.careers);
         store.setCredits(prefs.credits);
         store.setIncludeSummer(prefs.include_summer);
@@ -41,6 +41,7 @@ export function useRestoreSearch() {
           recommendation: data.search.recommendation,
           recommendError: data.search.recommendation ? null : "Recommendations were not saved for this search.",
           searchId: data.search.id,
+          needsAudit: true,
         });
         store.setMessages(data.messages.map(({ role, content, sources }) => ({ role, content, sources })));
         void queryClient.invalidateQueries({ queryKey: keys.activity });
@@ -54,23 +55,33 @@ export function useRestoreSearch() {
   );
 }
 
-/** Use a previously uploaded (encrypted) audit instead of uploading the PDF again. */
-export function useLoadSavedAudit() {
-  return useCallback(async (auditId: string, filename: string | null) => {
+/**
+ * Continue a reopened search with a freshly uploaded audit. Only the audit is
+ * sent; ranking is not re-run, so the saved recommendations stay as they were.
+ */
+export function useContinueWithAudit() {
+  return useCallback(async (file: File) => {
+    const store = usePlanStore.getState();
+    if (!store.plan) return false;
     try {
-      const data = await loadSavedAudit(auditId);
-      const store = usePlanStore.getState();
-      store.setAuditSession({
-        sessionId: data.session_id,
-        audit: data.audit,
-        auditId: data.audit_id ?? auditId,
-        filename: filename ?? "saved audit",
-      });
-      store.setPendingFile(null);
-      usePlanStore.setState({ uploadedFile: null });
-      toast.success("Saved audit loaded.");
+      const payload = await uploadAudit(file, null);
+      const current = usePlanStore.getState();
+      current.setAuditSession({ sessionId: payload.session_id, audit: payload.audit, filename: file.name });
+      current.setPendingFile(null);
+      const plan = current.plan;
+      if (plan) {
+        current.setPlan({
+          ...plan,
+          prefs: { ...plan.prefs, filename: file.name },
+          recommendation: plan.recommendation ? enrichFromAudit(plan.recommendation, payload.audit) : null,
+          needsAudit: false,
+        });
+      }
+      toast.success("Audit loaded. You can keep asking questions.");
+      return true;
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "The saved audit could not be loaded.");
+      toast.error(uploadErrorMessage(error));
+      return false;
     }
   }, []);
 }

@@ -1,27 +1,32 @@
-"""HTTP routes for accounts, saved state and runtime config.
+"""HTTP routes for accounts, saved searches and runtime config.
 
 nginx serves the frontend and proxies /api/* here with the /api prefix removed,
 so these paths are what the backend sees.
+
+Account data lives in the separate accounts database and is encrypted per user
+(backend/accounts/crypto.py). DegreeWorks audits are never stored: a saved
+search keeps the careers, preferences, recommended courses and chat only.
 """
 
 from __future__ import annotations
 
 import re
 import sys
+import time
 import uuid
 from datetime import datetime
 
 import psycopg
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
-from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
-from backend.accounts import crypto, db, google, mailer, ratelimit, tokens
+from backend.accounts import db, google, mailer, ratelimit, tokens
 from backend.accounts.activity import client_ip, log_event
+from backend.accounts.crypto import DecryptionError, lookup_hash, new_salt, normal_email, open_, seal, user_key
+from backend.accounts.keys import available as keys_available
 from backend.accounts.passwords import hash_password, needs_rehash, password_problem, verify_password
 from backend.accounts.sessions import (
-    USER_COLUMNS,
     clear_cookie,
     create_session,
     current_user_optional,
@@ -30,6 +35,7 @@ from backend.accounts.sessions import (
     revoke,
     revoke_all,
     set_cookie,
+    user_by_id,
 )
 from backend.accounts.settings import (
     OAUTH_COOKIE,
@@ -39,7 +45,6 @@ from backend.accounts.settings import (
     public_base_url,
     secure_cookies,
 )
-from backend.storage.cache.redis import save_audit
 
 config_router = APIRouter()
 auth_router = APIRouter(prefix="/auth")
@@ -47,36 +52,104 @@ me_router = APIRouter(prefix="/me")
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _MAX_EMAIL = 254
-_SUMMARY_FIELDS = ("degree", "level", "major", "catalog_year", "credits_applied", "credits_required", "audit_date")
+_STORAGE_ERRORS = (psycopg.Error, DecryptionError)
 
 
 def _error(detail: str, status: int) -> JSONResponse:
     return JSONResponse({"detail": detail}, status_code=status)
 
 
+def _unavailable() -> JSONResponse:
+    return _error("account storage unavailable", 503)
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def _normal_email(email: str) -> str | None:
+def _valid_email(email: str) -> str | None:
     email = (email or "").strip()
     if len(email) > _MAX_EMAIL or not _EMAIL.fullmatch(email):
         return None
     return email
 
 
+def _email_hash(email: str) -> bytes:
+    return lookup_hash("email", normal_email(email))
+
+
+def _google_hash(sub: str) -> bytes:
+    return lookup_hash("google-sub", sub)
+
+
 # --------------------------------------------------------------------------- config
+
+_accounts_ok: tuple[float, bool] = (0.0, False)
+
+
+def accounts_enabled() -> bool:
+    """Keys present and the accounts database answering; re-checked every 30 s."""
+    global _accounts_ok
+    checked, ok = _accounts_ok
+    if time.monotonic() - checked < 30:
+        return ok
+    ok = keys_available()
+    if ok:
+        try:
+            with db.connect() as conn:
+                conn.execute("SELECT 1 FROM users LIMIT 1")
+        except Exception:
+            ok = False
+    _accounts_ok = (time.monotonic(), ok)
+    return ok
 
 
 @config_router.get("/config")
 def get_config():
-    """Runtime switches the frontend needs (replaces the Streamlit env vars)."""
+    """Runtime switches the frontend needs."""
+    enabled = accounts_enabled()
     return {
         "chat_mode": chat_mode(),
-        "google_enabled": google_client() is not None,
+        "accounts_enabled": enabled,
+        "google_enabled": enabled and google_client() is not None,
         "email_enabled": mailer.enabled(),
-        "audit_persistence": crypto.enabled(),
     }
+
+
+# --------------------------------------------------------------------------- users
+
+
+def _new_user(conn, email: str, *, password: str | None = None, google_sub: str | None = None,
+              display_name: str | None = None, verified: bool = False) -> dict:
+    user_id = uuid.uuid4()
+    salt = new_salt()
+    key = user_key(salt)
+    uid = str(user_id)
+    conn.execute(
+        """
+        INSERT INTO users (id, key_salt, email_hash, email_enc, password_hash, google_sub_hash,
+                           display_name_enc, email_verified_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN now() END)
+        """,
+        (
+            user_id,
+            salt,
+            _email_hash(email),
+            seal(key, email, f"users:email:{uid}"),
+            hash_password(password) if password else None,
+            _google_hash(google_sub) if google_sub else None,
+            seal(key, display_name, f"users:display_name:{uid}") if display_name else None,
+            verified,
+        ),
+    )
+    return user_by_id(conn, user_id)
+
+
+def _signed_in(conn, request: Request, user: dict, status: int = 200) -> JSONResponse:
+    token = create_session(conn, user, request)
+    response = JSONResponse({"user": public_user(user_by_id(conn, user["id"]))}, status_code=status)
+    set_cookie(response, token)
+    return response
 
 
 # --------------------------------------------------------------------------- auth
@@ -105,22 +178,11 @@ class ChangePasswordBody(BaseModel):
     new_password: str
 
 
-def _user_by_id(conn, user_id) -> dict | None:
-    return conn.execute(f"SELECT {USER_COLUMNS} FROM users u WHERE u.id = %s", (user_id,)).fetchone()
-
-
-def _signed_in(conn, request: Request, user_id, status: int = 200) -> JSONResponse:
-    token = create_session(conn, user_id, request)
-    response = JSONResponse({"user": public_user(_user_by_id(conn, user_id))}, status_code=status)
-    set_cookie(response, token)
-    return response
-
-
 @auth_router.post("/signup")
 def signup(body: Credentials, request: Request):
     if not ratelimit.allow("signup", client_ip(request) or "?", 10, 3600):
         return _error("Too many sign-up attempts. Try again later.", 429)
-    email = _normal_email(body.email)
+    email = _valid_email(body.email)
     if email is None:
         return _error("Enter a valid email address.", 422)
     problem = password_problem(body.password)
@@ -129,20 +191,16 @@ def signup(body: Credentials, request: Request):
     exists = "An account with this email already exists. Sign in instead."
     try:
         with db.connect() as conn:
-            if conn.execute("SELECT 1 FROM users WHERE lower(email) = lower(%s)", (email,)).fetchone():
+            if conn.execute("SELECT 1 FROM users WHERE email_hash = %s", (_email_hash(email),)).fetchone():
                 return _error(exists, 409)
-            row = conn.execute(
-                "INSERT INTO users (email, password_hash) VALUES (%s, %s) RETURNING id",
-                (email, hash_password(body.password)),
-            ).fetchone()
-            user_id = row["id"]
-            verify_token = tokens.issue(conn, user_id, "verify")
-            log_event(conn, user_id, "sign_up", {"method": "password"}, request)
-            response = _signed_in(conn, request, user_id, status=201)
+            user = _new_user(conn, email, password=body.password)
+            verify_token = tokens.issue(conn, user["id"], "verify")
+            log_event(conn, user, "sign_up", {"method": "password"}, request)
+            response = _signed_in(conn, request, user, status=201)
     except psycopg.errors.UniqueViolation:  # lost a race with a simultaneous signup
         return _error(exists, 409)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     mailer.send_verification(email, verify_token)
     return response
 
@@ -151,25 +209,25 @@ def signup(body: Credentials, request: Request):
 def login(body: Credentials, request: Request):
     email = (body.email or "").strip()
     if not ratelimit.allow("login-ip", client_ip(request) or "?", 30, 900) or not ratelimit.allow(
-        "login-email", email, 10, 900
+        "login-email", normal_email(email), 10, 900
     ):
         return _error("Too many sign-in attempts. Wait a few minutes and try again.", 429)
     try:
         with db.connect() as conn:
             row = conn.execute(
-                "SELECT id, password_hash FROM users WHERE lower(email) = lower(%s)", (email,)
+                "SELECT id, password_hash FROM users WHERE email_hash = %s", (_email_hash(email),)
             ).fetchone()
             if row is None or not verify_password(body.password, row["password_hash"]):
                 return _error("Incorrect email or password.", 401)
             if needs_rehash(row["password_hash"]):
                 conn.execute(
-                    "UPDATE users SET password_hash = %s WHERE id = %s",
-                    (hash_password(body.password), row["id"]),
+                    "UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(body.password), row["id"])
                 )
-            log_event(conn, row["id"], "sign_in", {"method": "password"}, request)
-            return _signed_in(conn, request, row["id"])
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            user = user_by_id(conn, row["id"])
+            log_event(conn, user, "sign_in", {"method": "password"}, request)
+            return _signed_in(conn, request, user)
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 @auth_router.post("/logout")
@@ -180,8 +238,8 @@ def logout(request: Request, user: dict | None = Depends(current_user_optional))
             if token:
                 revoke(conn, token)
             if user is not None:
-                log_event(conn, user["id"], "sign_out", {}, request)
-    except psycopg.Error:
+                log_event(conn, user, "sign_out", {}, request)
+    except _STORAGE_ERRORS:
         pass
     response = Response(status_code=204)
     clear_cookie(response)
@@ -202,13 +260,13 @@ def verify_email(body: TokenBody, request: Request):
             if user_id is None:
                 return _error("This verification link is invalid or has expired.", 400)
             conn.execute(
-                "UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = %s",
-                (user_id,),
+                "UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = %s", (user_id,)
             )
-            log_event(conn, user_id, "email_verified", {}, request)
-            return {"user": public_user(_user_by_id(conn, user_id))}
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            user = user_by_id(conn, user_id)
+            log_event(conn, user, "email_verified", {}, request)
+            return {"user": public_user(user)}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 @auth_router.post("/verify/resend")
@@ -222,8 +280,8 @@ def resend_verification(request: Request, user: dict = Depends(require_user)):
     try:
         with db.connect() as conn:
             token = tokens.issue(conn, user["id"], "verify")
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     if not mailer.send_verification(user["email"], token):
         return _error("The email could not be sent.", 503)
     return Response(status_code=204)
@@ -236,21 +294,20 @@ def forgot_password(body: EmailBody, request: Request):
     if not mailer.enabled():
         return _error("Email is not configured on this server.", 503)
     if not ratelimit.allow("forgot-ip", client_ip(request) or "?", 10, 3600) or not ratelimit.allow(
-        "forgot-email", email, 3, 3600
+        "forgot-email", normal_email(email), 3, 3600
     ):
         return Response(status_code=204)
     try:
         with db.connect() as conn:
-            row = conn.execute(
-                "SELECT id, email FROM users WHERE lower(email) = lower(%s)", (email,)
-            ).fetchone()
-            token = tokens.issue(conn, row["id"], "reset") if row else None
-            if row:
-                log_event(conn, row["id"], "password_reset_requested", {}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    if row and token:
-        mailer.send_password_reset(row["email"], token)
+            row = conn.execute("SELECT id FROM users WHERE email_hash = %s", (_email_hash(email),)).fetchone()
+            user = user_by_id(conn, row["id"]) if row else None
+            token = tokens.issue(conn, user["id"], "reset") if user else None
+            if user:
+                log_event(conn, user, "password_reset_requested", {}, request)
+    except _STORAGE_ERRORS:
+        return _unavailable()
+    if user and token:
+        mailer.send_password_reset(user["email"], token)
     return Response(status_code=204)
 
 
@@ -267,16 +324,15 @@ def reset_password(body: ResetBody, request: Request):
             # Receiving the email proves the address, so it counts as verified too.
             conn.execute(
                 """
-                UPDATE users SET password_hash = %s,
-                    email_verified_at = coalesce(email_verified_at, now())
+                UPDATE users SET password_hash = %s, email_verified_at = coalesce(email_verified_at, now())
                 WHERE id = %s
                 """,
                 (hash_password(body.password), user_id),
             )
             revoke_all(conn, user_id)
-            log_event(conn, user_id, "password_reset", {}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            log_event(conn, user_by_id(conn, user_id), "password_reset", {}, request)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     response = Response(status_code=204)
     clear_cookie(response)
     return response
@@ -289,25 +345,24 @@ def change_password(body: ChangePasswordBody, request: Request, user: dict = Dep
         return _error(problem, 422)
     try:
         with db.connect() as conn:
-            stored = conn.execute(
-                "SELECT password_hash FROM users WHERE id = %s", (user["id"],)
-            ).fetchone()["password_hash"]
+            stored = conn.execute("SELECT password_hash FROM users WHERE id = %s", (user["id"],)).fetchone()[
+                "password_hash"
+            ]
             if stored is not None and not verify_password(body.current_password or "", stored):
                 return _error("Current password is incorrect.", 401)
             conn.execute(
-                "UPDATE users SET password_hash = %s WHERE id = %s",
-                (hash_password(body.new_password), user["id"]),
+                "UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(body.new_password), user["id"])
             )
             revoke_all(conn, user["id"], keep_token=request.cookies.get(SESSION_COOKIE))
-            log_event(conn, user["id"], "password_change", {}, request)
-            return {"user": public_user(_user_by_id(conn, user["id"]))}
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            log_event(conn, user, "password_change", {}, request)
+            return {"user": public_user(user_by_id(conn, user["id"]))}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 @auth_router.get("/google/login")
 def google_login():
-    if google_client() is None:
+    if google_client() is None or not accounts_enabled():
         return _error("Google sign-in is not configured.", 404)
     state, cookie = google.new_state()
     response = RedirectResponse(google.authorization_url(state), status_code=302)
@@ -324,12 +379,7 @@ def _login_redirect(error: str) -> RedirectResponse:
 
 
 @auth_router.get("/google/callback")
-def google_callback(
-    request: Request,
-    code: str | None = None,
-    state: str | None = None,
-    error: str | None = None,
-):
+def google_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
     if error or not code:
         return _login_redirect("google_cancelled")
     if not google.state_matches(state, request.cookies.get(OAUTH_COOKIE)):
@@ -342,36 +392,45 @@ def google_callback(
     email_verified = bool(profile.get("email_verified"))
     try:
         with db.connect() as conn:
-            row = conn.execute("SELECT id FROM users WHERE google_sub = %s", (profile["sub"],)).fetchone()
+            row = conn.execute(
+                "SELECT id FROM users WHERE google_sub_hash = %s", (_google_hash(profile["sub"]),)
+            ).fetchone()
             event = "sign_in"
             if row is None:
                 row = conn.execute(
-                    "SELECT id FROM users WHERE lower(email) = lower(%s)", (profile["email"],)
+                    "SELECT id FROM users WHERE email_hash = %s", (_email_hash(profile["email"]),)
                 ).fetchone()
                 if row is not None:
                     if not email_verified:
                         return _login_redirect("google_unverified")
                     conn.execute(
                         """
-                        UPDATE users SET google_sub = %s,
-                            email_verified_at = coalesce(email_verified_at, now()),
-                            display_name = coalesce(display_name, %s)
+                        UPDATE users SET google_sub_hash = %s,
+                            email_verified_at = coalesce(email_verified_at, now())
                         WHERE id = %s
                         """,
-                        (profile["sub"], profile.get("name"), row["id"]),
+                        (_google_hash(profile["sub"]), row["id"]),
                     )
+                    user = user_by_id(conn, row["id"])
+                    if not user["display_name"] and profile.get("name"):
+                        conn.execute(
+                            "UPDATE users SET display_name_enc = %s WHERE id = %s",
+                            (seal(user["key"], profile["name"], f"users:display_name:{user['id']}"), user["id"]),
+                        )
                 else:
-                    row = conn.execute(
-                        """
-                        INSERT INTO users (email, google_sub, display_name, email_verified_at)
-                        VALUES (%s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id
-                        """,
-                        (profile["email"], profile["sub"], profile.get("name"), email_verified),
-                    ).fetchone()
+                    user = _new_user(
+                        conn,
+                        profile["email"],
+                        google_sub=profile["sub"],
+                        display_name=profile.get("name"),
+                        verified=email_verified,
+                    )
                     event = "sign_up"
-            log_event(conn, row["id"], event, {"method": "google"}, request)
-            token = create_session(conn, row["id"], request)
-    except psycopg.Error:
+            else:
+                user = user_by_id(conn, row["id"])
+            log_event(conn, user, event, {"method": "google"}, request)
+            token = create_session(conn, user, request)
+    except _STORAGE_ERRORS:
         return _login_redirect("server")
     response = RedirectResponse(f"{public_base_url()}/", status_code=302)
     response.delete_cookie(OAUTH_COOKIE, path="/")
@@ -401,114 +460,50 @@ def update_profile(body: ProfileBody, request: Request, user: dict = Depends(req
     name = (body.display_name or "").strip()[:80] or None
     try:
         with db.connect() as conn:
-            conn.execute("UPDATE users SET display_name = %s WHERE id = %s", (name, user["id"]))
-            log_event(conn, user["id"], "profile_update", {}, request)
-            return {"user": public_user(_user_by_id(conn, user["id"]))}
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            conn.execute(
+                "UPDATE users SET display_name_enc = %s WHERE id = %s",
+                (seal(user["key"], name, f"users:display_name:{user['id']}") if name else None, user["id"]),
+            )
+            log_event(conn, user, "profile_update", {}, request)
+            return {"user": public_user(user_by_id(conn, user["id"]))}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 @me_router.delete("")
 def delete_account(user: dict = Depends(require_user)):
-    """Delete the account; every saved audit, search, message, session and log cascades."""
+    """Delete the account; every search, message, session and log row cascades, and
+    the user's key salt goes with it."""
     try:
         with db.connect() as conn:
             conn.execute("DELETE FROM users WHERE id = %s", (user["id"],))
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     response = Response(status_code=204)
     clear_cookie(response)
     return response
 
 
-def _audit_row(row: dict) -> dict:
-    return {
+def _search_aad(search_id) -> str:
+    return f"searches:data:{search_id}"
+
+
+def _message_aad(search_id) -> str:
+    return f"chat_messages:data:{search_id}"
+
+
+def _search_view(user: dict, row: dict, message_count: int | None = None, with_recommendation: bool = False) -> dict:
+    data = open_(user["key"], row["data_enc"], _search_aad(row["id"])) or {}
+    view = {
         "id": str(row["id"]),
-        "filename": row["filename"],
-        "summary": row["summary"],
+        "soc_codes": data.get("soc_codes", []),
+        "prefs": data.get("prefs", {}),
+        "message_count": message_count if message_count is not None else 0,
         "created_at": _iso(row["created_at"]),
     }
-
-
-@me_router.get("/audits")
-def list_audits(user: dict = Depends(require_user)):
-    try:
-        with db.connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT id, filename, summary, created_at FROM saved_audits
-                WHERE user_id = %s ORDER BY created_at DESC LIMIT 50
-                """,
-                (user["id"],),
-            ).fetchall()
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    return {"audits": [_audit_row(row) for row in rows]}
-
-
-def _load_saved_audit(conn, user_id, audit_id) -> dict | JSONResponse:
-    row = conn.execute(
-        "SELECT ciphertext FROM saved_audits WHERE id = %s AND user_id = %s", (audit_id, user_id)
-    ).fetchone()
-    if row is None:
-        return _error("saved audit not found", 404)
-    try:
-        return crypto.decrypt_json(row["ciphertext"])
-    except RuntimeError as exc:
-        return _error(str(exc), 503)
-
-
-def _cache_audit(audit: dict) -> str | JSONResponse:
-    """Put a decrypted audit back in the Redis session cache under a new session id."""
-    session_id = uuid.uuid4().hex
-    try:
-        save_audit(session_id, audit)
-    except Exception:
-        return _error("audit cache unavailable", 503)
-    return session_id
-
-
-@me_router.post("/audits/{audit_id}/load")
-def load_saved_audit(audit_id: uuid.UUID, request: Request, user: dict = Depends(require_user)):
-    try:
-        with db.connect() as conn:
-            audit = _load_saved_audit(conn, user["id"], audit_id)
-            if isinstance(audit, JSONResponse):
-                return audit
-            session_id = _cache_audit(audit)
-            if isinstance(session_id, JSONResponse):
-                return session_id
-            log_event(conn, user["id"], "audit_load", {"audit_id": str(audit_id)}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    return {"session_id": session_id, "audit": audit, "audit_id": str(audit_id)}
-
-
-@me_router.delete("/audits/{audit_id}")
-def delete_saved_audit(audit_id: uuid.UUID, request: Request, user: dict = Depends(require_user)):
-    try:
-        with db.connect() as conn:
-            deleted = conn.execute(
-                "DELETE FROM saved_audits WHERE id = %s AND user_id = %s RETURNING id", (audit_id, user["id"])
-            ).fetchone()
-            if deleted is None:
-                return _error("saved audit not found", 404)
-            log_event(conn, user["id"], "audit_delete", {"audit_id": str(audit_id)}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    return Response(status_code=204)
-
-
-def _search_row(row: dict) -> dict:
-    return {
-        "id": str(row["id"]),
-        "audit_id": str(row["audit_id"]) if row["audit_id"] else None,
-        "soc_codes": list(row["soc_codes"]),
-        "prefs": row["prefs"],
-        "audit_summary": row.get("audit_summary"),
-        "message_count": row.get("message_count", 0),
-        "created_at": _iso(row["created_at"]),
-    }
+    if with_recommendation:
+        view["recommendation"] = data.get("recommendation")
+    return view
 
 
 @me_router.get("/searches")
@@ -517,88 +512,61 @@ def list_searches(user: dict = Depends(require_user), limit: int = Query(30, ge=
         with db.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT s.id, s.audit_id, s.soc_codes, s.prefs, s.created_at,
-                       a.summary AS audit_summary,
+                SELECT s.id, s.data_enc, s.created_at,
                        (SELECT count(*) FROM chat_messages m WHERE m.search_id = s.id) AS message_count
-                FROM searches s LEFT JOIN saved_audits a ON a.id = s.audit_id
-                WHERE s.user_id = %s ORDER BY s.created_at DESC LIMIT %s
+                FROM searches s WHERE s.user_id = %s ORDER BY s.created_at DESC LIMIT %s
                 """,
                 (user["id"], limit),
             ).fetchall()
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    return {"searches": [_search_row(row) for row in rows]}
+            return {"searches": [_search_view(user, row, row["message_count"]) for row in rows]}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
-def _messages(conn, search_id) -> list[dict]:
-    rows = conn.execute(
-        "SELECT role, content, sources, created_at FROM chat_messages WHERE search_id = %s ORDER BY id",
-        (search_id,),
-    ).fetchall()
-    return [
-        {"role": r["role"], "content": r["content"], "sources": r["sources"], "created_at": _iso(r["created_at"])}
-        for r in rows
-    ]
-
-
-def _owned_search(conn, user_id, search_id) -> dict | None:
+def _owned_search(conn, user: dict, search_id):
     return conn.execute(
-        """
-        SELECT s.id, s.audit_id, s.soc_codes, s.prefs, s.recommendation, s.created_at,
-               a.summary AS audit_summary
-        FROM searches s LEFT JOIN saved_audits a ON a.id = s.audit_id
-        WHERE s.id = %s AND s.user_id = %s
-        """,
-        (search_id, user_id),
+        "SELECT id, data_enc, created_at FROM searches WHERE id = %s AND user_id = %s", (search_id, user["id"])
     ).fetchone()
+
+
+def _messages(conn, user: dict, search_id) -> list[dict]:
+    rows = conn.execute(
+        "SELECT data_enc, created_at FROM chat_messages WHERE search_id = %s ORDER BY id", (search_id,)
+    ).fetchall()
+    out = []
+    for row in rows:
+        data = open_(user["key"], row["data_enc"], _message_aad(search_id)) or {}
+        out.append({**data, "created_at": _iso(row["created_at"])})
+    return out
 
 
 @me_router.get("/searches/{search_id}")
 def get_search(search_id: uuid.UUID, user: dict = Depends(require_user)):
     try:
         with db.connect() as conn:
-            row = _owned_search(conn, user["id"], search_id)
+            row = _owned_search(conn, user, search_id)
             if row is None:
                 return _error("search not found", 404)
-            return {
-                "search": {**_search_row(row), "recommendation": row["recommendation"]},
-                "messages": _messages(conn, search_id),
-            }
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            messages = _messages(conn, user, search_id)
+            return {"search": _search_view(user, row, len(messages), with_recommendation=True), "messages": messages}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 @me_router.post("/searches/{search_id}/restore")
 def restore_search(search_id: uuid.UUID, request: Request, user: dict = Depends(require_user)):
-    """Reopen a saved search: its audit goes back into the session cache, so the
-    session-keyed endpoints (/recommend, /explain, /chat) work exactly as after an upload."""
+    """Reopen a saved search: its careers, preferences, recommendations and chat.
+    No audit is stored, so the page asks for the PDF again before new questions."""
     try:
         with db.connect() as conn:
-            row = _owned_search(conn, user["id"], search_id)
+            row = _owned_search(conn, user, search_id)
             if row is None:
                 return _error("search not found", 404)
-            if row["audit_id"] is None:
-                return _error("This search has no saved audit (it was deleted or never saved). Upload the audit again.", 410)
-            audit = _load_saved_audit(conn, user["id"], row["audit_id"])
-            if isinstance(audit, JSONResponse):
-                return audit
-            session_id = _cache_audit(audit)
-            if isinstance(session_id, JSONResponse):
-                return session_id
-            messages = _messages(conn, search_id)
-            log_event(conn, user["id"], "search_restore", {"search_id": str(search_id)}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    recommendation = row["recommendation"]
-    if isinstance(recommendation, dict):
-        recommendation = {**recommendation, "session_id": session_id}
-    return {
-        "session_id": session_id,
-        "audit": audit,
-        "audit_id": str(row["audit_id"]),
-        "search": {**_search_row(row), "recommendation": recommendation},
-        "messages": messages,
-    }
+            messages = _messages(conn, user, search_id)
+            log_event(conn, user, "search_restore", {"search_id": str(search_id)}, request)
+            return {"search": _search_view(user, row, len(messages), with_recommendation=True), "messages": messages}
+    except _STORAGE_ERRORS:
+        return _unavailable()
 
 
 _MAX_MESSAGES = 10
@@ -608,7 +576,7 @@ _MAX_SOURCES = 25
 
 @me_router.post("/searches/{search_id}/messages")
 def append_messages(search_id: uuid.UUID, body: MessagesBody, user: dict = Depends(require_user)):
-    """Save chat messages exactly as the page displayed them (seed, answers, fallbacks)."""
+    """Save chat messages as the page displayed them (seed, answers, fallbacks)."""
     if not body.messages or len(body.messages) > _MAX_MESSAGES:
         return _error(f"send 1 to {_MAX_MESSAGES} messages", 422)
     for message in body.messages:
@@ -620,18 +588,25 @@ def append_messages(search_id: uuid.UUID, body: MessagesBody, user: dict = Depen
             return _error("too many sources", 422)
     try:
         with db.connect() as conn:
-            if _owned_search(conn, user["id"], search_id) is None:
+            if _owned_search(conn, user, search_id) is None:
                 return _error("search not found", 404)
             with conn.cursor() as cur:
                 cur.executemany(
-                    "INSERT INTO chat_messages (search_id, role, content, sources) VALUES (%s, %s, %s, %s)",
+                    "INSERT INTO chat_messages (search_id, data_enc) VALUES (%s, %s)",
                     [
-                        (search_id, m.role, m.content, Jsonb(m.sources) if m.sources is not None else None)
+                        (
+                            search_id,
+                            seal(
+                                user["key"],
+                                {"role": m.role, "content": m.content, "sources": m.sources},
+                                _message_aad(search_id),
+                            ),
+                        )
                         for m in body.messages
                     ],
                 )
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     return Response(status_code=204)
 
 
@@ -644,9 +619,9 @@ def delete_search(search_id: uuid.UUID, request: Request, user: dict = Depends(r
             ).fetchone()
             if deleted is None:
                 return _error("search not found", 404)
-            log_event(conn, user["id"], "search_delete", {"search_id": str(search_id)}, request)
-    except psycopg.Error:
-        return _error("database unavailable", 503)
+            log_event(conn, user, "search_delete", {"search_id": str(search_id)}, request)
+    except _STORAGE_ERRORS:
+        return _unavailable()
     return Response(status_code=204)
 
 
@@ -660,98 +635,92 @@ def list_activity(
         with db.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT id, event, detail, ip, user_agent, created_at FROM activity_log
+                SELECT id, data_enc, created_at FROM activity_log
                 WHERE user_id = %s AND (%s::bigint IS NULL OR id < %s)
                 ORDER BY id DESC LIMIT %s
                 """,
                 (user["id"], before, before, limit + 1),
             ).fetchall()
-    except psycopg.Error:
-        return _error("database unavailable", 503)
-    more = len(rows) > limit
-    rows = rows[:limit]
-    return {
-        "events": [
-            {
-                "id": r["id"],
-                "event": r["event"],
-                "detail": r["detail"],
-                "ip": r["ip"],
-                "user_agent": r["user_agent"],
-                "created_at": _iso(r["created_at"]),
-            }
-            for r in rows
-        ],
-        "next_before": rows[-1]["id"] if more and rows else None,
-    }
+            more = len(rows) > limit
+            rows = rows[:limit]
+            events = []
+            for r in rows:
+                data = open_(user["key"], r["data_enc"], f"activity_log:data:{user['id']}") or {}
+                events.append(
+                    {
+                        "id": r["id"],
+                        "event": data.get("event"),
+                        "detail": data.get("detail") or {},
+                        "ip": data.get("ip"),
+                        "user_agent": data.get("user_agent"),
+                        "created_at": _iso(r["created_at"]),
+                    }
+                )
+    except _STORAGE_ERRORS:
+        return _unavailable()
+    return {"events": events, "next_before": rows[-1]["id"] if more and rows else None}
 
 
 # ------------------------------------------- hooks used by the planning routes in main.py
 # Best effort: a failure here is logged and never breaks the anonymous flow.
 
-
-def audit_summary(audit: dict) -> dict:
-    summary = {field: audit.get(field) for field in _SUMMARY_FIELDS}
-    for key in ("courses_completed", "courses_in_progress", "courses_preregistered", "courses_not_taken"):
-        summary[f"{key}_count"] = len(audit.get(key) or [])
-    return summary
+_PREF_FIELDS = ("careers", "credits", "include_summer", "priority")
+_REC_FIELDS = ("code", "title", "credits", "score", "score_by_occupation", "similarity_by_occupation", "scoring_method")
 
 
-def persist_audit(user: dict | None, request: Request, filename: str | None, audit: dict) -> str | None:
-    if user is None or not crypto.enabled():
-        return None
+def strip_audit_fields(result: dict) -> dict:
+    """The recommendation as saved: no field that reveals the audit.
+
+    Dropped: prerequisite "met" flags (which courses were taken), DegreeWorks
+    requirement-block names, unmatched still-needed codes and candidate counts.
+    """
+    return {
+        "catalog": result.get("catalog"),
+        "model": result.get("model"),
+        "scoring_method": result.get("scoring_method"),
+        "occupations": result.get("occupations", []),
+        "recommendations": [
+            {
+                **{field: row.get(field) for field in _REC_FIELDS if field in row},
+                "requirement_blocks": [],
+                "prerequisites": [{"code": p.get("code")} for p in row.get("prerequisites") or []],
+            }
+            for row in result.get("recommendations", [])
+        ],
+        "unmatched": [],
+    }
+
+
+def log_audit_upload(user: dict | None, request: Request) -> None:
+    """Record that an audit was uploaded; nothing from the audit is stored."""
+    if user is None:
+        return
     try:
         with db.connect() as conn:
-            row = conn.execute(
-                """
-                INSERT INTO saved_audits (user_id, filename, ciphertext, summary)
-                VALUES (%s, %s, %s, %s) RETURNING id
-                """,
-                (user["id"], (filename or "")[:200] or None, crypto.encrypt_json(audit), Jsonb(audit_summary(audit))),
-            ).fetchone()
-            log_event(conn, user["id"], "audit_upload", {"audit_id": str(row["id"])}, request)
-            return str(row["id"])
+            log_event(conn, user, "audit_upload", {}, request)
     except Exception as exc:
-        print(f"saving audit failed: {exc!r}", file=sys.stderr)
-        return None
+        print(f"logging audit upload failed: {exc!r}", file=sys.stderr)
 
 
 def persist_search(
-    user: dict | None,
-    request: Request,
-    audit_id: str | None,
-    soc_codes: list[str],
-    prefs: dict | None,
-    recommendation: dict,
+    user: dict | None, request: Request, soc_codes: list[str], prefs: dict | None, recommendation: dict
 ) -> str | None:
     if user is None:
         return None
-    try:
-        audit_uuid = uuid.UUID(audit_id) if audit_id else None
-    except ValueError:
-        audit_uuid = None
+    search_id = uuid.uuid4()
+    data = {
+        "soc_codes": soc_codes,
+        "prefs": {field: (prefs or {}).get(field) for field in _PREF_FIELDS if field in (prefs or {})},
+        "recommendation": strip_audit_fields(recommendation),
+    }
     try:
         with db.connect() as conn:
-            if audit_uuid is not None and conn.execute(
-                "SELECT 1 FROM saved_audits WHERE id = %s AND user_id = %s", (audit_uuid, user["id"])
-            ).fetchone() is None:
-                audit_uuid = None
-            snapshot = {key: value for key, value in recommendation.items() if key != "session_id"}
-            row = conn.execute(
-                """
-                INSERT INTO searches (user_id, audit_id, soc_codes, prefs, recommendation)
-                VALUES (%s, %s, %s, %s, %s) RETURNING id
-                """,
-                (user["id"], audit_uuid, soc_codes, Jsonb(prefs or {}), Jsonb(snapshot)),
-            ).fetchone()
-            log_event(
-                conn,
-                user["id"],
-                "search",
-                {"search_id": str(row["id"]), "soc_codes": soc_codes},
-                request,
+            conn.execute(
+                "INSERT INTO searches (id, user_id, data_enc) VALUES (%s, %s, %s)",
+                (search_id, user["id"], seal(user["key"], data, _search_aad(search_id))),
             )
-            return str(row["id"])
+            log_event(conn, user, "search", {"search_id": str(search_id), "soc_codes": soc_codes}, request)
+            return str(search_id)
     except Exception as exc:
         print(f"saving search failed: {exc!r}", file=sys.stderr)
         return None
@@ -763,11 +732,7 @@ def log_question(user: dict | None, request: Request, endpoint: str, search_id: 
     try:
         with db.connect() as conn:
             log_event(
-                conn,
-                user["id"],
-                "question",
-                {"endpoint": endpoint, "search_id": search_id, "question": question[:500]},
-                request,
+                conn, user, "question", {"endpoint": endpoint, "search_id": search_id, "question": question[:500]}, request
             )
     except Exception as exc:
         print(f"logging question failed: {exc!r}", file=sys.stderr)

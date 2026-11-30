@@ -13,12 +13,12 @@ const json = (body: unknown, status = 200) =>
 
 function setup(recommendStatus = 200) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(keys.config, { chat_mode: "explain", google_enabled: false, email_enabled: false, audit_persistence: false });
+  client.setQueryData(keys.config, { chat_mode: "explain", google_enabled: false, email_enabled: false, accounts_enabled: true });
   client.setQueryData(keys.me, { user: null });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url.endsWith("/audit")) return json({ session_id: "a".repeat(32), audit, audit_id: null });
+      if (url.endsWith("/audit")) return json({ session_id: "a".repeat(32), audit });
       if (url.endsWith("/recommend"))
         return recommendStatus === 200
           ? json({ session_id: "a".repeat(32), occupations: [], recommendations: [], unmatched: [] })

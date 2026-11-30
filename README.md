@@ -24,9 +24,11 @@ The API is at http://127.0.0.1:8000/health. The web app is at http://localhost:8
 The frontend is a React + TypeScript single-page app in `new_frontend/` (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker it is built and served by nginx, which also proxies `/api/*` to the backend, so the page and API share one origin. The original Streamlit MVP is still in `frontend/` but is no longer started.
 
 - The search preferences (audit upload, target careers, credits, summer terms, priority) are in the menu on the left. It is open when the page loads, closes by itself once a search finishes, and the hamburger button reopens it.
+- Every O*NET career (about 1,000) can be chosen, so the planner works for any major. Careers are grouped by SOC job family; computing careers have their own sub-groups. A search box filters them, and chosen careers (up to 5) show as chips.
+- Clicking the ClassWizard logo reloads the app to its start screen.
 - **Search** fills the canvas with the skill graph (current courses → courses needed → careers). Click a course to open its interactive concept map. The plan assistant chat sits under the graph; drag the divider to resize it. Recommendations, the sample sequence, skill gaps and the audit are in the collapsible results panel.
 - The theme menu (Light, Dark, System default) is next to **Sign in** in the top right.
-- Signing in is optional. Without an account, the app works as before: the audit lives in Redis for the page session only. With an account (email and password, or Google), uploaded audits are saved encrypted in Postgres, and searches, conversations and an activity log are kept. Reopen them from **Recent searches** or the account menu. Accounts can be deleted along with all of their data.
+- Signing in is optional, and the DegreeWorks audit is never stored either way: it lives in Redis for the page session only. With an account (email and password, or Google), the careers, preferences, recommended courses, conversation and an activity log are kept, encrypted, in a separate accounts database. Reopen a search from **Recent searches** or the account menu; upload the PDF again to keep asking questions (nothing is re-ranked). Accounts can be deleted along with all of their data.
 
 To work on the frontend with hot reload, run the stack with `docker compose up`, then:
 
@@ -38,7 +40,7 @@ npm test             # vitest
 npm run lint && npm run typecheck
 ```
 
-Accounts need `AUDIT_ENCRYPTION_KEY` (to save audits) and, for Google, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` in `.env`; see `.env.example` for how to generate keys and the Google redirect URI.
+Accounts need no setup: their encryption keys are generated on first boot into the `accounts-keys` volume. Google sign-in needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` in `.env`; see "Google sign-in" in DEPLOYMENT.md.
 
 The first boot unzips every catalog zip in `data/_datasets/uncc-courses/catalog/dataset/`, builds catalog JSON, and loads PostgreSQL. Zips are named `undergraduate-catalog-YYYY-YYYY.zip` and `graduate-catalog-YYYY-YYYY.zip`; each becomes its own catalog (`Undergraduate 2026-2027`, `Graduate 2026-2027`), and each DegreeWorks audit is ranked against the catalog for its level. Only the undergraduate zip is in the repo today, so graduate audits get a "Graduate 2026-2027 catalog is not loaded yet" message until a graduate zip is added. The directory inside that zip is spelled `undegraduate-catalog-2026-2027` (missing an r). Extracted PDFs and JSON stay in `data/catalog_out` and are not committed.
 
@@ -48,7 +50,7 @@ After loading, the backend starts the Spark pipeline in the background (see belo
 
 Postgres, Redis and Mailpit run in their own containers. The database is kept in the `pgdata` Docker volume: `docker compose down` keeps it, and `docker compose down -v` drops it so the next boot loads everything again. A later boot skips the catalog, O*NET, and programs when each source's SHA-256 is already stored in `ingest_runs`. Syllabi reload only when `SYLLABI_RELEASE` in `backend/storage/database/postgres.py` changes, and only rows without a vector are embedded. Redis is empty until a student uploads a PDF.
 
-Postgres stores courses, requisite links, programs, and O*NET occupations and skills. O*NET is read from `data/_datasets/onet`. For anonymous visitors, DegreeWorks uploads stay in Redis for the session only and are not written to Postgres. For signed-in users, the parsed audit is also stored Fernet-encrypted in `saved_audits` (`backend/accounts_schema.sql`), and is deleted with the account.
+Postgres stores courses, requisite links, programs, and O*NET occupations and skills. O*NET is read from `data/_datasets/onet`. DegreeWorks uploads stay in Redis for the page session only and are never written to any database. Account data lives in a separate Postgres service, `accounts-db` (see `backend/accounts/schema.sql`).
 
 ### Rebuilds
 
