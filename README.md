@@ -17,7 +17,30 @@ cp .env.example .env
 docker compose up
 ```
 
-The API is at http://127.0.0.1:8000/health. The Streamlit page is at http://127.0.0.1:8501.
+The API is at http://127.0.0.1:8000/health. The web app is at http://localhost:8501 (use the address in `PUBLIC_BASE_URL`, so Google sign-in and email links match), and the development mail inbox (account verification and password-reset emails) is at http://127.0.0.1:8025.
+
+### Web app
+
+The frontend is a React + TypeScript single-page app in `new_frontend/` (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker it is built and served by nginx, which also proxies `/api/*` to the backend, so the page and API share one origin. The original Streamlit MVP is still in `frontend/` but is no longer started.
+
+- The search preferences (audit upload, target careers, credits, summer terms, priority) are in the menu on the left. It is open when the page loads, closes by itself once a search finishes, and the hamburger button reopens it.
+- Careers that need a bachelor's or graduate degree can be chosen (O*NET job zones 4-5, about 380 across every field, plus a few hand-picked computing careers such as Web Developers), so the planner works for any major. Careers are grouped by SOC job family; computing careers have their own sub-groups. A search box filters them, and chosen careers (up to 5) show as chips. Spark scores exactly this set (`ai/recommendations/career_set.py`).
+- Clicking the ClassWizard logo reloads the app to its start screen.
+- **Search** fills the canvas with the skill graph: on the left, your taken courses that are prerequisites of the most recommended courses (up to 8), and one node per chosen career. Each career gets its own degree plan: the audit's remaining requirements (named courses, choices and elective pools such as "6 Credits in ITSC 4@") filled with the eligible courses that close the most of that career's important O*NET skill gaps, pulling in missing prerequisites, then free electives up to the credits still needed (required minus applied). Click a career to expand it into a box that lays its courses out on a term-by-term timeline (from that career's sequence), with prerequisite lines from your courses and between the planned ones. Several careers can be open at once ("Expand all" opens every one); opening, closing or resizing a career keeps the view where you left it. Click a course to open its interactive concept map. The plan assistant chat sits under the graph; drag the divider to resize it. Recommendations, the term sequence and skill gaps (grouped per career, plus a combined sequence for all careers) and the audit are in the collapsible results panel. The **sequence** spreads the recommended courses over the coming terms within your credit cap (summer optional, 9 credits at most), after the planned courses they require. **Skill gaps** lists every important O*NET skill and knowledge area for the career as still missing (with a swap that stays within your degree's requirements and remaining credits), covered by the recommended courses, or already covered by your completed and in-progress courses' syllabi; the **Skill gaps** button in a career's box opens it. Both are built per request from the audit in the page's session (`POST /plan`) and never saved.
+- The theme menu (Light, Dark, System default) is next to **Sign in** in the top right.
+- Signing in is optional, and the DegreeWorks audit is never stored either way: it lives in Redis for the page session only. With an account (email and password, or Google), the careers, preferences, recommended courses, conversation and an activity log are kept, encrypted, in a separate accounts database. Reopen a search from **Recent searches** or the account menu; upload the PDF again to keep asking questions (nothing is re-ranked). Accounts can be deleted along with all of their data.
+
+To work on the frontend with hot reload, run the stack with `docker compose up`, then:
+
+```bash
+cd new_frontend
+npm install
+npm run dev          # http://localhost:5173, proxies /api to the backend on :8000
+npm test             # vitest
+npm run lint && npm run typecheck
+```
+
+Accounts need no setup: their encryption keys are generated on first boot into the `accounts-keys` volume. Google sign-in needs `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` in `.env`; see "Google sign-in" in DEPLOYMENT.md.
 
 The first boot unzips every catalog zip in `data/_datasets/uncc-courses/catalog/dataset/`, builds catalog JSON, and loads PostgreSQL. Zips are named `undergraduate-catalog-YYYY-YYYY.zip` and `graduate-catalog-YYYY-YYYY.zip`; each becomes its own catalog (`Undergraduate 2026-2027`, `Graduate 2026-2027`), and each DegreeWorks audit is ranked against the catalog for its level. Only the undergraduate zip is in the repo today, so graduate audits get a "Graduate 2026-2027 catalog is not loaded yet" message until a graduate zip is added. The directory inside that zip is spelled `undegraduate-catalog-2026-2027` (missing an r). Extracted PDFs and JSON stay in `data/catalog_out` and are not committed.
 
@@ -25,9 +48,9 @@ The first boot also embeds the syllabus triples from `data/uncc-courses/syllabi/
 
 After loading, the backend starts the Spark pipeline in the background (see below), so the API is usable right away and the career-course scores arrive about 7-10 minutes later. The frontend waits until the backend reports healthy.
 
-Postgres and Redis run in their own containers. The database is kept in the `pgdata` Docker volume: `docker compose down` keeps it, and `docker compose down -v` drops it so the next boot loads everything again. A later boot skips the catalog, O*NET, and programs when each source's SHA-256 is already stored in `ingest_runs`. Syllabi reload only when `SYLLABI_RELEASE` in `backend/storage/database/postgres.py` changes, and only rows without a vector are embedded. Redis is empty until a student uploads a PDF.
+Postgres, Redis and Mailpit run in their own containers. The database is kept in the `pgdata` Docker volume: `docker compose down` keeps it, and `docker compose down -v` drops it so the next boot loads everything again. A later boot skips the catalog, O*NET, and programs when each source's SHA-256 is already stored in `ingest_runs`. Syllabi reload only when `SYLLABI_RELEASE` in `backend/storage/database/postgres.py` changes, and only rows without a vector are embedded. Redis is empty until a student uploads a PDF.
 
-Postgres stores courses, requisite links, programs, and O*NET occupations and skills. O*NET is read from `data/_datasets/onet`. DegreeWorks uploads stay in Redis for the session only and are not written to Postgres.
+Postgres stores courses, requisite links, programs, and O*NET occupations and skills. O*NET is read from `data/_datasets/onet`. DegreeWorks uploads stay in Redis for the page session only and are never written to any database. Account data lives in a separate Postgres service, `accounts-db` (see `backend/accounts/schema.sql`).
 
 ### Rebuilds
 
@@ -78,7 +101,7 @@ docker compose exec backend sh -c "python3 -m ai.recommendations.spark_jobs.run_
 | Step | What it does |
 |:--|:--|
 | bronze | Loads the catalog (from Postgres), the syllabus triples CSV, and 6 O*NET CSVs into Parquet as-is |
-| silver | Cleans course codes, removes nulls and duplicates, joins catalog and syllabus courses, keeps careers that need a bachelor's degree |
+| silver | Cleans course codes, removes nulls and duplicates, joins catalog and syllabus courses, keeps careers that need a bachelor's or graduate degree (job zones 4-5) plus the hand-picked computing careers |
 | gold | Rates every career x course pair 0-5 from text similarity and matched O*NET skills |
 | queries | Two temporary Spark SQL queries: best courses for Data Scientists, and subjects covering the most in-demand technologies |
 | publish_hybrid | Atomically publishes Gold ratings independently of ALS |
@@ -139,7 +162,7 @@ What the software uses are the following:
 
 PostgreSQL, pgvector, Redis
 Python, FastAPI
-Streamlit
+React, TypeScript, Vite, Tailwind CSS, React Flow, TanStack Query, nginx
 sentence-transformers, spaCy, LLM providers (LiteLLM SDK wrapper & proxy)
 pdfplumber, poppler
 Docker
@@ -149,10 +172,10 @@ Apache Spark (PySpark 3.5, Spark SQL, MLlib ALS), Java 17
 |       Layer      |                                                                      Components                                                                      |
 |:----------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------:|
 | Data sources     | UNC Charlotte course catalog, course syllabi, DegreeWorks PDF, O*NET career database                                                                 |
-| Storage          | PostgreSQL (courses, programs, requirements, careers, skills, career-course scores); pgvector (embeddings for semantic search); Redis (temporary DegreeWorks session data) |
+| Storage          | PostgreSQL (courses, programs, requirements, careers, skills, career-course scores); pgvector (embeddings for semantic search); Redis (temporary DegreeWorks session data); user accounts, encrypted saved audits, searches and activity in PostgreSQL |
 | Processing       | Spark: Bronze / Silver / Gold Parquet tables in `data/lake`                                                                                          |
 | AI & planning    | Semantic skill matching, ALS career-course recommender, rule-based course recommender, constraint-based degree planner, LLM explanation layer       |
-| User application | Upload DegreeWorks, select career goal, set semester preferences, view results                                                                       |
+| User application | React web app: upload DegreeWorks, select career goals, set semester preferences, explore the skill graph and concept maps, chat, optional accounts |
 | Outputs          | Recommended courses, skill-gap view, explanations                                                                         |
 
 This software takes source data from the UNC- Charlotte course catalog, DegreeWorks PDfs submitted by the user, course syllabi, and the O*NET career database. PostgreSQL, pgvector, and Redis will be used for storage in their respective locations. Spark cleans and joins the data, and trains an ALS model that scores how well each course fits each career. AI will be used to match skills, and suggest courses between matching career pathways and produce recommended courses in a front-end.

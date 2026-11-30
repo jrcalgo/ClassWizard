@@ -6,8 +6,9 @@ candidates use current Spark hybrid ratings when complete, otherwise cosine
 similarity between catalog and occupation vectors (text_chunks).
 
 Decisions taken (Nov 6, defaults from the spec):
-  * Several careers combine by MAX: a course that strongly serves one chosen
-    career is not pulled down by the others.
+  * Each chosen career gets its own ranked list ("roles"), top `limit` each.
+    `recommendations` is the union of those lists, ordered by MAX score: a
+    course that strongly serves one chosen career is not pulled down by the others.
   * Prerequisites are a FLAG, never a filter: course_links flattens "A or B"
     rules, so it cannot decide eligibility on its own.
   * Elective pools ("3 Credits in ITSC 4@") are not expanded yet: the parser
@@ -105,14 +106,36 @@ def candidate_courses(audit: dict) -> dict[str, list[str]]:
     return blocks
 
 
+def catalog_has(conn, catalog: str, code: str) -> bool:
+    return conn.execute("SELECT 1 FROM courses WHERE catalog_name = %s AND code = %s", (catalog, code)).fetchone() is not None
+
+
 def _credits(credit_min, credit_max, credit_raw):
     if credit_min is not None and credit_min == credit_max:
         return credit_min
     return credit_raw
 
 
-def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog: str | None = None) -> dict:
-    """Return still-needed courses ranked by best match to the chosen careers."""
+def degree_plans(conn, audit: dict, catalog: str, soc_codes: list[str]) -> dict:
+    """Each career's degree-fit plan, and the joint plan for 2+ careers (degree_plan.py)."""
+    from ai.recommendations import degree_plan
+
+    inputs = degree_plan.load_inputs(conn, audit, catalog, soc_codes)
+    plans = {soc: degree_plan.plan_career(inputs, [soc]) for soc in soc_codes}
+    joint = degree_plan.plan_career(inputs, soc_codes) if len(soc_codes) > 1 else None
+    return {"roles": {soc: [p["code"] for p in plan["picks"]] for soc, plan in plans.items()},
+            "combined": [p["code"] for p in joint["picks"]] if joint else None,
+            "rules": {p["code"]: p["rule"] for plan in [*plans.values(), *([joint] if joint else [])]
+                      for p in plan["picks"] if p["rule"]}}
+
+
+def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog: str | None = None,
+              planner=degree_plans) -> dict:
+    """Each career's degree-fit plan (planner), scored against the chosen careers.
+
+    With planner=None, the still-needed courses named in the audit are ranked per
+    career instead, top `limit` each (the pre-plan behaviour).
+    """
     catalog = catalog or catalog_for(audit)
     if catalog is None:
         raise UnsupportedAudit(f"audit level {audit.get('level')!r} is not recognised")
@@ -128,6 +151,11 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
     if missing:
         raise MissingVectors(f"occupations not loaded: {', '.join(missing)}")
     candidates = candidate_courses(audit)
+    plans = planner(conn, audit, catalog, soc_codes) if planner else None
+    if plans:
+        named = {code: blocks for code, blocks in candidates.items()}
+        candidates = {code: named.get(code) or ([plans["rules"][code]] if plans["rules"].get(code) else [])
+                      for role in [*plans["roles"].values(), plans["combined"] or []] for code in role}
     codes = sorted(candidates)
     rows = conn.execute(
         """
@@ -137,10 +165,11 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
         (catalog, codes),
     ).fetchall()
     courses = {code: (title, _credits(cmin, cmax, raw)) for code, title, cmin, cmax, raw in rows}
+    named = candidate_courses(audit)
     unmatched = [
-        {"code": code, "requirement_blocks": candidates[code]}
-        for code in codes
-        if code not in courses
+        {"code": code, "requirement_blocks": named[code]}
+        for code in sorted(named)
+        if code not in courses and not catalog_has(conn, catalog, code)
     ]
     matched = sorted(courses)
 
@@ -152,6 +181,7 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
         "recommendations": [],
         "unmatched": unmatched,
         "candidate_count": len(codes),
+        "roles": [{"soc_code": soc, "title": titles[soc], "courses": []} for soc in soc_codes],
     }
     if not matched:
         return result
@@ -253,7 +283,23 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
                 ],
             }
         )
-    # Highest score first; ties broken by course code so the order is stable.
-    ranked.sort(key=lambda item: (-item["score"], item["code"]))
-    result["recommendations"] = ranked[:limit]
+    by_code = {item["code"]: item for item in ranked}
+    roles = []
+    if plans:
+        # Each career's plan, in selection order (required, then choices, then free electives).
+        for soc in soc_codes:
+            roles.append({"soc_code": soc, "title": titles[soc],
+                          "courses": [code for code in plans["roles"].get(soc, []) if code in by_code]})
+        if plans["combined"] is not None:
+            result["combined"] = {"courses": [code for code in plans["combined"] if code in by_code]}
+    else:
+        # Each career ranks the still-needed courses by its own score, top `limit`.
+        for soc in soc_codes:
+            order = sorted(ranked, key=lambda item: (-item["score_by_occupation"].get(soc, 0.0), item["code"]))
+            roles.append({"soc_code": soc, "title": titles[soc], "courses": [item["code"] for item in order[:limit]]})
+    result["roles"] = roles
+    # The recommendations are every course in any role's list, best overall match first.
+    union = {code for role in roles for code in role["courses"]}
+    result["recommendations"] = sorted((by_code[code] for code in union),
+                                       key=lambda item: (-item["score"], item["code"]))
     return result

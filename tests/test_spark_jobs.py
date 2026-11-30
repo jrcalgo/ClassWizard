@@ -51,11 +51,17 @@ def test_courses_combine_catalog_and_syllabus(spark):
 
 def test_careers_keep_degree_level_job_zones(spark):
     occupations = spark.createDataFrame(
-        [("15-2051.00", "Data Scientists", "Analyze data."), ("41-2011.00", "Cashiers", "Take payments.")],
+        [("15-2051.00", "Data Scientists", "Analyze data."), ("41-2011.00", "Cashiers", "Take payments."),
+         ("15-1254.00", "Web Developers", "Build websites."), ("11-9199.00", "Managers, All Other", "Manage.")],
         "o_net_soc_code string, title string, description string",
     )
-    zones = spark.createDataFrame([("15-2051.00", "5"), ("41-2011.00", "1")], "o_net_soc_code string, job_zone string")
-    assert [r.soc_code for r in silver.clean_careers(occupations, zones).collect()] == ["15-2051.00"]
+    zones = spark.createDataFrame([("15-2051.00", "5"), ("41-2011.00", "1"), ("15-1254.00", "3")],
+                                  "o_net_soc_code string, job_zone string")
+    # Zones 4-5 are kept, and so are the hand-picked computing careers (Web
+    # Developers is zone 3); everything else, including occupations without a
+    # job zone, is not.
+    kept = sorted(r.soc_code for r in silver.clean_careers(occupations, zones).collect())
+    assert kept == ["15-1254.00", "15-2051.00"]
 
 
 def test_career_terms_weights(spark):

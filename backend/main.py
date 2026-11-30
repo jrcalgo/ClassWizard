@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 
 import psycopg
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -19,7 +19,28 @@ from ai.nlp.explanations.rag import (
     student_context,
 )
 from ai.nlp.explanations.retrieval import retrieve_evidence
-from ai.recommendations.ranking import MissingVectors, UnsupportedAudit, audit_level, recommend
+from ai.recommendations import degree_plan
+from ai.recommendations.planning import build_sequence
+from ai.recommendations.ranking import (
+    MissingVectors,
+    UnsupportedAudit,
+    audit_level,
+    catalog_for,
+    catalog_loaded,
+    recommend,
+)
+from backend import concept_maps
+from backend.careers import build_groups, degree_careers, known_soc_codes
+from backend.accounts.csrf import OriginCheckMiddleware
+from backend.accounts.routes import (
+    auth_router,
+    config_router,
+    log_question,
+    me_router,
+    log_audit_upload,
+    persist_search,
+)
+from backend.accounts.sessions import current_user_optional
 from backend.storage.cache.redis import delete_audit, load_audit, ping, save_audit
 from backend.storage.database.pgvector import search_syllabus_triples
 from data.degreeworks.parser import parse_audit
@@ -44,35 +65,11 @@ async def _lifespan(_app: FastAPI):
 
 
 app = FastAPI(lifespan=_lifespan)
-
-# Computer science and IT roles only. Order is the menu order.
-OCCUPATION_CATEGORIES = [
-    (
-        "Software and programming",
-        ["15-1251.00", "15-1252.00", "15-1253.00", "15-1299.08"],
-    ),
-    (
-        "Web and interface",
-        ["15-1254.00", "15-1255.00", "15-1255.01", "15-1299.01"],
-    ),
-    (
-        "Data and databases",
-        ["15-1242.00", "15-1243.00", "15-1243.01", "15-2051.00", "15-2051.01"],
-    ),
-    (
-        "Networks and systems",
-        ["15-1231.00", "15-1232.00", "15-1241.00", "15-1244.00"],
-    ),
-    (
-        "Security",
-        ["15-1212.00", "15-1299.04", "15-1299.05", "15-1299.06"],
-    ),
-    (
-        "IT management and analysis",
-        ["11-3021.00", "15-1211.00", "15-1221.00", "15-1299.09"],
-    ),
-]
-
+app.add_middleware(OriginCheckMiddleware)
+app.include_router(config_router)
+app.include_router(auth_router)
+app.include_router(me_router)
+app.include_router(concept_maps.router)
 
 @app.get("/health")
 def health():
@@ -92,33 +89,16 @@ def health():
 
 @app.get("/occupations")
 def occupations():
-    codes = [code for _, group in OCCUPATION_CATEGORIES for code in group]
+    """Careers that need a bachelor's or graduate degree, grouped by SOC job family
+    (see backend/careers.py)."""
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-            rows = conn.execute(
-                """
-                SELECT soc_code, title
-                FROM occupations
-                WHERE soc_code = ANY(%s)
-                """,
-                (codes,),
-            ).fetchall()
+            rows = degree_careers(conn)
     except Exception:
         return JSONResponse({"detail": "occupations unavailable"}, status_code=503)
-    titles = {soc: title for soc, title in rows}
-    categories = []
-    for name, group in OCCUPATION_CATEGORIES:
-        items = [
-            {"soc_code": code, "title": titles[code]}
-            for code in group
-            if code in titles
-        ]
-        items.sort(key=lambda item: item["title"])
-        categories.append({"name": name, "occupations": items})
-    return {"categories": categories}
+    return {"groups": build_groups(rows)}
 
 
-_CURATED_SOC = {code for _, group in OCCUPATION_CATEGORIES for code in group}
 _MAX_CAREERS = 5
 _MAX_LIMIT = 25
 
@@ -129,10 +109,16 @@ class RecommendRequest(BaseModel):
     session_id: str
     soc_codes: list[str]
     limit: int = 10
+    # Signed-in users only: kept with the saved search (never the audit itself).
+    prefs: dict | None = None
 
 
 @app.post("/recommend")
-def post_recommend(body: RecommendRequest):
+def post_recommend(
+    body: RecommendRequest,
+    request: Request,
+    user: dict | None = Depends(current_user_optional),
+):
     """Rank the stored audit's still-needed courses against the chosen careers."""
     checked = _session_and_careers(body.session_id, body.soc_codes)
     if isinstance(checked, JSONResponse):
@@ -151,7 +137,8 @@ def post_recommend(body: RecommendRequest):
         return JSONResponse({"detail": str(exc)}, status_code=409)
     except psycopg.Error:
         return JSONResponse({"detail": "database unavailable"}, status_code=503)
-    return {"session_id": token, **result}
+    search_id = persist_search(user, request, soc_codes, body.prefs, result)
+    return {"session_id": token, **result, "search_id": search_id}
 
 
 def _session_and_careers(session_id: str, soc_codes: list[str]):
@@ -165,7 +152,11 @@ def _session_and_careers(session_id: str, soc_codes: list[str]):
     soc_codes = list(dict.fromkeys(soc_codes))  # drop repeats, keep order
     if not soc_codes or len(soc_codes) > _MAX_CAREERS:
         return JSONResponse({"detail": f"choose 1 to {_MAX_CAREERS} careers"}, status_code=422)
-    if any(code not in _CURATED_SOC for code in soc_codes):
+    try:
+        known = known_soc_codes()
+    except Exception:
+        return JSONResponse({"detail": "database unavailable"}, status_code=503)
+    if any(code not in known for code in soc_codes):
         return JSONResponse({"detail": "unknown career"}, status_code=422)
     try:
         audit = load_audit(token)
@@ -174,6 +165,64 @@ def _session_and_careers(session_id: str, soc_codes: list[str]):
     if audit is None:
         return JSONResponse({"detail": "audit not found"}, status_code=404)
     return token, soc_codes, audit
+
+
+_MAX_PLAN_COURSES = 80
+
+
+class PlanRequest(BaseModel):
+    """Body of POST /plan."""
+
+    session_id: str
+    soc_codes: list[str]
+    # The career's plan on screen (from /recommend, or as saved). A reopened
+    # search keeps its saved courses; ones the newer audit shows as taken, or
+    # that are not in the catalog, are left out and listed as skipped.
+    course_codes: list[str] = Field(max_length=_MAX_PLAN_COURSES)
+    credits: int = 15
+    include_summer: bool = True
+    priority: str = "Finish sooner"
+
+
+@app.post("/plan")
+def post_plan(body: PlanRequest):
+    """Why each course is in the plan, its term sequence and skill groups. Nothing is stored."""
+    checked = _session_and_careers(body.session_id, body.soc_codes)
+    if isinstance(checked, JSONResponse):
+        return checked
+    token, soc_codes, audit = checked
+    if not 3 <= body.credits <= 21:
+        return JSONResponse({"detail": "credits must be 3 to 21"}, status_code=422)
+    if body.priority not in ("Finish sooner", "Close skill gaps"):
+        return JSONResponse({"detail": "unknown priority"}, status_code=422)
+    catalog = catalog_for(audit)
+    if catalog is None:
+        return JSONResponse({"detail": "audit level is not recognised"}, status_code=422)
+    requested = list(dict.fromkeys(body.course_codes))
+    try:
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            if not catalog_loaded(conn, catalog):
+                return JSONResponse({"detail": f"the {catalog} catalog is not loaded yet"}, status_code=422)
+            inputs = degree_plan.load_inputs(conn, audit, catalog, soc_codes)
+            course_codes = [c for c in requested if c in inputs.courses and c not in inputs.taken]
+            skipped = [c for c in requested if c not in course_codes]
+            details = degree_plan.describe_plan(inputs, soc_codes, course_codes)
+            closes_gap = frozenset(p["code"] for p in details["picks"] if p["closes"])
+            sequence = build_sequence(conn, audit, catalog, course_codes, body.credits,
+                                      body.include_summer, body.priority, gap_courses=closes_gap)
+    except psycopg.Error:
+        return JSONResponse({"detail": "database unavailable"}, status_code=503)
+    _renew_audit(token)
+    return {
+        "session_id": token,
+        "sequence": {**sequence, "skipped": skipped},
+        "picks": details["picks"],
+        "credits": details["credits"],
+        "unfilled": details["unfilled"],
+        "unreadable": details["unreadable"],
+        "skill_gaps": details["skill_gaps"],
+    }
 
 
 _MAX_QUESTION = 500
@@ -185,10 +234,15 @@ class ExplainRequest(BaseModel):
     session_id: str
     soc_codes: list[str]
     question: str
+    search_id: str | None = None
 
 
 @app.post("/explain")
-def post_explain(body: ExplainRequest):
+def post_explain(
+    body: ExplainRequest,
+    request: Request,
+    user: dict | None = Depends(current_user_optional),
+):
     """Answer a question about the student's recommendations from cited evidence only.
 
     Runs next to /chat: /chat answers from syllabus triples through the
@@ -204,6 +258,7 @@ def post_explain(body: ExplainRequest):
     if isinstance(checked, JSONResponse):
         return checked
     token, soc_codes, audit = checked
+    log_question(user, request, "explain", body.search_id, question)
     # 1-2. Context and retrieval: recompute the recommendation server-side
     # (never trust a course list from the client), then gather evidence.
     try:
@@ -259,8 +314,10 @@ def _session_id(value: str | None) -> str | None:
 
 @app.post("/audit")
 async def post_audit(
+    request: Request,
     file: UploadFile = File(...),
     session_id: str | None = Form(None),
+    user: dict | None = Depends(current_user_optional),
 ):
     """Parse one DegreeWorks PDF and store it for this page session."""
     token = _session_id(session_id)
@@ -276,6 +333,8 @@ async def post_audit(
         save_audit(token, audit)
     except Exception:
         return JSONResponse({"detail": "audit cache unavailable"}, status_code=503)
+    # Audits are never stored for accounts; signed-in users only get an activity entry.
+    log_audit_upload(user, request)
     return {"session_id": token, "audit": audit}
 
 
@@ -295,7 +354,7 @@ def get_audit(session_id: str):
 
 @app.delete("/audit/{session_id}")
 def remove_audit(session_id: str):
-    """Drop the stored audit when its Streamlit session ends."""
+    """Drop the cached audit when its page session ends (saved copies are kept)."""
     if _session_id(session_id) is None:
         return JSONResponse({"detail": "audit not found"}, status_code=404)
     try:
@@ -310,6 +369,7 @@ class ChatRequest(BaseModel):
     message: str
     history: list[dict] = Field(default_factory=list)
     prefs: dict = Field(default_factory=dict)
+    search_id: str | None = None
 
 
 def _retrieve(question: str, audit: dict) -> list[dict]:
@@ -323,7 +383,11 @@ def _retrieve(question: str, audit: dict) -> list[dict]:
 
 
 @app.post("/chat")
-def post_chat(body: ChatRequest):
+def post_chat(
+    body: ChatRequest,
+    request: Request,
+    user: dict | None = Depends(current_user_optional),
+):
     """Answer from syllabus triples and the stored DegreeWorks audit."""
     if _session_id(body.session_id) is None:
         return JSONResponse({"detail": "audit not found"}, status_code=404)
@@ -335,6 +399,7 @@ def post_chat(body: ChatRequest):
         return JSONResponse({"detail": "audit cache unavailable"}, status_code=503)
     if audit is None:
         return JSONResponse({"detail": "audit not found"}, status_code=404)
+    log_question(user, request, "chat", body.search_id, body.message.strip())
     try:
         rows = _retrieve(body.message, audit)
         reply = explain(body.message, body.history, audit, body.prefs, rows)

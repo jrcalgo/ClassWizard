@@ -43,9 +43,9 @@ def merged_api(monkeypatch):
                     VALUES ('Undergraduate 2026-2027','MATH 2112','MATH','2112','Linear Algebra',
                     'May not be taken for credit if credit has been received for both MATH 2164 and STAT 2122.',
                     3,3,'3','MATH 1100 or MATH 1103','Senior standing.')''')
-                conn.execute("INSERT INTO course_career_scores VALUES ('Undergraduate 2026-2027','15-2051.00','MATH 2112',4.7,4.5)")
-                conn.execute("INSERT INTO ingest_runs(source,release) VALUES ('spark_als',%s)",(release_key(conn),))
-                release,stamp=conn.execute("SELECT release,loaded_at FROM ingest_runs WHERE source='spark_als'").fetchone()
+                conn.execute("INSERT INTO course_career_scores(catalog_name,soc_code,course_code,als_score,hybrid_rating) VALUES ('Undergraduate 2026-2027','15-2051.00','MATH 2112',4.7,4.5)")
+                conn.execute("INSERT INTO ingest_runs(source,release) VALUES ('spark_hybrid',%s)",(release_key(conn),))
+                release,stamp=conn.execute("SELECT release,loaded_at FROM ingest_runs WHERE source='spark_hybrid'").fetchone()
                 conn.execute('''INSERT INTO course_career_match_evidence VALUES
                     ('skill:merge','Undergraduate 2026-2027','MATH 2112','15-2051.00',
                     'Linear algebra','linear algebra','Mathematics','mathematics','knowledge',

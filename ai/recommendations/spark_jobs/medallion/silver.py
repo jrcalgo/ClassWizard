@@ -2,10 +2,10 @@
 
 from pyspark.sql import functions as F
 
+from ai.recommendations.career_set import ALWAYS_INCLUDED, DEGREE_JOB_ZONES
 from ai.recommendations.spark_jobs.session import read_table, section, term_key, write_table
 
 COURSE_CODE = r"^[A-Z]{2,5} \d{4}[A-Z]{0,2}$"
-DEGREE_JOB_ZONES = [4, 5]  # bachelor's degree or more
 
 
 def course_code(column):
@@ -68,11 +68,12 @@ def build_courses(catalog_courses, course_concepts):
 
 
 def clean_careers(bronze_occupations, bronze_job_zones):
-    """Occupations that need a bachelor's degree or more (job zones 4-5)."""
+    """Occupations that need a bachelor's or graduate degree (job zones 4-5), plus
+    the hand-picked computing careers (ai/recommendations/career_set.py) the app
+    offers even where O*NET puts them in zone 3. The API offers this same set."""
     zones = (
         bronze_job_zones
         .select(F.trim("o_net_soc_code").alias("soc_code"), F.col("job_zone").cast("int").alias("job_zone"))
-        .filter(F.col("job_zone").isin(DEGREE_JOB_ZONES))
         .dropDuplicates(["soc_code"])
     )
     return (
@@ -81,7 +82,8 @@ def clean_careers(bronze_occupations, bronze_job_zones):
                 F.trim("description").alias("description"))
         .dropna(subset=["soc_code", "title"])
         .dropDuplicates(["soc_code"])
-        .join(zones, "soc_code")
+        .join(zones, "soc_code", "left")
+        .filter(F.col("job_zone").isin(list(DEGREE_JOB_ZONES)) | F.col("soc_code").isin(sorted(ALWAYS_INCLUDED)))
     )
 
 
@@ -136,7 +138,7 @@ def run(spark):
 
     print(f"  silver.courses              {courses.count():>8,} rows   (catalog + syllabus)")
     print(f"  silver.course_concepts      {concepts.count():>8,} rows")
-    print(f"  silver.careers              {careers.count():>8,} rows   (job zones 4-5)")
+    print(f"  silver.careers              {careers.count():>8,} rows   (job zones 4-5 + hand-picked computing)")
     print(f"  silver.career_skills        {career_skills.count():>8,} rows")
     print(f"  silver.career_technologies  {technologies.count():>8,} rows")
     print()

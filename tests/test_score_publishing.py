@@ -173,7 +173,7 @@ def test_api_serves_hybrid_while_separate_worker_is_delayed_and_fails(database,m
         conn.execute('CREATE TABLE course_links(catalog_name text,course_code text,target_code text,kind text)')
     audit={'level':'Undergraduate','courses_not_taken':[{'block':'Major','course_codes':['A','B']}]}
     monkeypatch.setattr(main,'_session_and_careers',lambda *_:('token',['career'],audit))
-    monkeypatch.setattr(main,'recommend',lambda conn,audit,socs,limit:__import__('ai.recommendations.ranking',fromlist=['recommend']).recommend(conn,audit,socs,limit,catalog='UG'))
+    monkeypatch.setattr(main,'recommend',lambda conn,audit,socs,limit:__import__('ai.recommendations.ranking',fromlist=['recommend']).recommend(conn,audit,socs,limit,catalog='UG',planner=None))
     ready=tmp_path/'ready'
     script="""import sys,time
 from pathlib import Path
@@ -193,11 +193,11 @@ worker.main()
         while not ready.exists() and process.poll() is None and time.monotonic()<deadline:
             time.sleep(.05)
         assert ready.exists()
-        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10))
+        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),None,None)
         assert response['scoring_method']=='spark_hybrid'
         assert process.poll() is None
         assert process.wait(timeout=15)!=0
-        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10))
+        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),None,None)
         assert response['scoring_method']=='spark_hybrid'
     finally:
         if process.poll() is None:

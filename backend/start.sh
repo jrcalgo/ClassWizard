@@ -45,6 +45,9 @@ PY
 
 cd /app
 python3 -m backend.storage.database.postgres
+# Accounts: key file + schema in the separate accounts database. A failure leaves
+# the app usable anonymously, so it must not stop the API.
+python3 -m backend.accounts.migrate || echo "accounts disabled: storage not ready" >&2
 
 # Independent supervisors keep the API available during publication and training.
 python3 -m ai.recommendations.spark_jobs.refresh &

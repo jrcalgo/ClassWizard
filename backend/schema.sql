@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS occupations (
   description text NOT NULL DEFAULT ''
 );
 
+-- O*NET job zone (1-5, preparation needed) per occupation. Decides which careers
+-- are offered: zones 4-5 need a bachelor's or graduate degree.
+CREATE TABLE IF NOT EXISTS occupation_job_zones (
+  soc_code text PRIMARY KEY REFERENCES occupations (soc_code) ON DELETE CASCADE,
+  job_zone smallint NOT NULL CHECK (job_zone BETWEEN 1 AND 5)
+);
+
 CREATE TABLE IF NOT EXISTS occupation_skills (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   soc_code text NOT NULL REFERENCES occupations (soc_code),
@@ -81,6 +88,17 @@ CREATE TABLE IF NOT EXISTS occupation_skills (
 
 CREATE INDEX IF NOT EXISTS occupation_skills_soc_idx
   ON occupation_skills (soc_code);
+
+-- O*NET transferable skills (Programming, Systems Analysis, ...), next to the
+-- essential skills above; skill gaps read both, as Spark's evidence does.
+CREATE TABLE IF NOT EXISTS occupation_transferable_skills (
+  soc_code text NOT NULL REFERENCES occupations (soc_code) ON DELETE CASCADE,
+  element_id text NOT NULL,
+  element_name text NOT NULL,
+  scale_id text NOT NULL,
+  score numeric NOT NULL,
+  PRIMARY KEY (soc_code, element_id, scale_id)
+);
 
 CREATE TABLE IF NOT EXISTS occupation_knowledge (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -239,6 +257,9 @@ CREATE TABLE IF NOT EXISTS course_career_match_evidence (
 );
 CREATE INDEX IF NOT EXISTS course_career_match_lookup
   ON course_career_match_evidence (catalog_name, course_code, soc_code, contribution DESC);
+-- Skill gaps: every course's evidence for a career's skills.
+CREATE INDEX IF NOT EXISTS course_career_match_term
+  ON course_career_match_evidence (catalog_name, soc_code, career_term);
 CREATE TABLE IF NOT EXISTS course_career_match_publication (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   evidence_version text NOT NULL, score_release text NOT NULL,

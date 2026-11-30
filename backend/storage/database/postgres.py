@@ -40,6 +40,7 @@ PROGRAM_FILES = (
     SQL_DIR / "classes.sql",
 )
 SCHEMA_SQL = Path(__file__).resolve().parents[2] / "schema.sql"
+LEGACY_ACCOUNTS_DROP_SQL = Path(__file__).resolve().parents[2] / "legacy_accounts_drop.sql"
 # Bump when valid_triples_for_postgres.csv changes, so the next boot reloads it.
 SYLLABI_RELEASE = "v3"
 SYLLABI_DIR = Path(os.environ.get("SYLLABI_DIR", "/data/syllabi"))
@@ -91,9 +92,12 @@ def main() -> None:
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         conn.autocommit = True
         run_psql(SCHEMA_SQL)
+        run_psql(LEGACY_ACCOUNTS_DROP_SQL)
         migrate_course_career_scores(conn)
         load_catalogs(conn)
         load_onet(conn)
+        load_job_zones(conn)
+        load_transferable_skills(conn)
         load_programs(conn)
         # Syllabus triples are optional enrichment: a bad triples file must
         # not stop the API from starting. load_syllabi runs in its own
@@ -569,6 +573,78 @@ def load_onet(conn) -> None:
         f"loaded onet {ONET_RELEASE}: {len(occupations)} occupations, "
         f"{len(skills)} skill scores, {len(skill_names)} skill names"
     )
+
+
+JOB_ZONES_FILE = ONET_DIR / "job_zones.csv"
+TRANSFERABLE_SKILLS_FILE = ONET_DIR / "transferable_skills.csv"
+
+
+def load_job_zones(conn) -> None:
+    """O*NET job zones, which decide the careers offered (zones 4-5 need a degree).
+
+    A source of its own ("onet_job_zones"), outside the Spark release inputs, so
+    loading it never invalidates scores by itself. Reloads when the file changes
+    or when an O*NET reload cleared the table (rows cascade from occupations).
+    """
+    if not JOB_ZONES_FILE.is_file():
+        print(f"missing {JOB_ZONES_FILE}: every occupation will be offered", file=sys.stderr)
+        return
+    digest = files_fingerprint((JOB_ZONES_FILE,))
+    present = conn.execute("SELECT EXISTS (SELECT 1 FROM occupation_job_zones)").fetchone()[0]
+    if present and already_loaded(conn, "onet_job_zones", digest):
+        print(f"job zones unchanged ({digest[:12]})")
+        return
+    known = {row[0] for row in conn.execute("SELECT soc_code FROM occupations").fetchall()}
+    zones = {}
+    for record in read_csv(JOB_ZONES_FILE):
+        soc = (record.get("O*NET-SOC Code") or "").strip()
+        zone = number(record.get("Job Zone"))
+        if soc in known and zone is not None and 1 <= zone <= 5:
+            zones[soc] = (soc, int(zone))
+    with conn.transaction():
+        conn.execute("DELETE FROM occupation_job_zones")
+        copy_rows(conn, "COPY occupation_job_zones (soc_code, job_zone) FROM STDIN", list(zones.values()))
+        replace_ingest_run(conn, "onet_job_zones", digest)
+    print(f"job zones loaded: {len(zones)} occupations")
+
+
+def load_transferable_skills(conn) -> None:
+    """O*NET transferable skills (Programming, Systems Analysis, ...) for skill gaps.
+
+    occupation_skills holds only the essential skills (Reading Comprehension,
+    Writing, ...); Spark's skill evidence uses both files. A source of its own
+    ("onet_transferable_skills"), outside the Spark release inputs, reloaded
+    when the file changes or an O*NET reload cleared the table.
+    """
+    if not TRANSFERABLE_SKILLS_FILE.is_file():
+        print(f"missing {TRANSFERABLE_SKILLS_FILE}: skill gaps use essential skills only", file=sys.stderr)
+        return
+    digest = files_fingerprint((TRANSFERABLE_SKILLS_FILE,))
+    present = conn.execute("SELECT EXISTS (SELECT 1 FROM occupation_transferable_skills)").fetchone()[0]
+    if present and already_loaded(conn, "onet_transferable_skills", digest):
+        print(f"transferable skills unchanged ({digest[:12]})")
+        return
+    known = {row[0] for row in conn.execute("SELECT soc_code FROM occupations").fetchall()}
+    rows = {}
+    for record in read_csv(TRANSFERABLE_SKILLS_FILE):
+        if (record.get("Recommend Suppress") or "").strip() == "Y":
+            continue  # O*NET flags the estimate as unreliable, as Spark does
+        soc = (record.get("O*NET-SOC Code") or "").strip()
+        element_id = (record.get("Element ID") or "").strip()
+        name = (record.get("Element Name") or "").strip()
+        scale = (record.get("Scale ID") or "").strip()
+        score = number(record.get("Data Value"))
+        if soc in known and element_id and name and scale in ("IM", "LV") and score is not None:
+            rows[(soc, element_id, scale)] = (soc, element_id, name, scale, score)
+    with conn.transaction():
+        conn.execute("DELETE FROM occupation_transferable_skills")
+        copy_rows(
+            conn,
+            "COPY occupation_transferable_skills (soc_code, element_id, element_name, scale_id, score) FROM STDIN",
+            list(rows.values()),
+        )
+        replace_ingest_run(conn, "onet_transferable_skills", digest)
+    print(f"transferable skills loaded: {len(rows)} rows")
 
 
 def read_occupations() -> list[tuple]:
