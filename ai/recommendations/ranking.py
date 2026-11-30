@@ -6,8 +6,9 @@ candidates use current Spark hybrid ratings when complete, otherwise cosine
 similarity between catalog and occupation vectors (text_chunks).
 
 Decisions taken (Nov 6, defaults from the spec):
-  * Several careers combine by MAX: a course that strongly serves one chosen
-    career is not pulled down by the others.
+  * Each chosen career gets its own ranked list ("roles"), top `limit` each.
+    `recommendations` is the union of those lists, ordered by MAX score: a
+    course that strongly serves one chosen career is not pulled down by the others.
   * Prerequisites are a FLAG, never a filter: course_links flattens "A or B"
     rules, so it cannot decide eligibility on its own.
   * Elective pools ("3 Credits in ITSC 4@") are not expanded yet: the parser
@@ -152,6 +153,7 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
         "recommendations": [],
         "unmatched": unmatched,
         "candidate_count": len(codes),
+        "roles": [{"soc_code": soc, "title": titles[soc], "courses": []} for soc in soc_codes],
     }
     if not matched:
         return result
@@ -253,7 +255,16 @@ def recommend(conn, audit: dict, soc_codes: list[str], limit: int = 10, catalog:
                 ],
             }
         )
-    # Highest score first; ties broken by course code so the order is stable.
-    ranked.sort(key=lambda item: (-item["score"], item["code"]))
-    result["recommendations"] = ranked[:limit]
+    # Each career gets its own list: the still-needed courses ranked by that
+    # career's score, top `limit`. Ties broken by course code so the order is stable.
+    by_code = {item["code"]: item for item in ranked}
+    roles = []
+    for soc in soc_codes:
+        order = sorted(ranked, key=lambda item: (-item["score_by_occupation"].get(soc, 0.0), item["code"]))
+        roles.append({"soc_code": soc, "title": titles[soc], "courses": [item["code"] for item in order[:limit]]})
+    result["roles"] = roles
+    # The recommendations are every course in any role's list, best overall match first.
+    union = {code for role in roles for code in role["courses"]}
+    result["recommendations"] = sorted((by_code[code] for code in union),
+                                       key=lambda item: (-item["score"], item["code"]))
     return result

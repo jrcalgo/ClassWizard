@@ -1,175 +1,314 @@
-// Port of _graph_data (frontend/src/app.py): three columns, current courses ->
-// courses needed -> careers. A current->needed edge is drawn only where the
-// catalog lists the current course as a prerequisite; every needed course
-// links to the careers, weighted by how well it scores for each.
-import type { Audit, Occupation, Recommendation, RecommendResponse } from "@/api/types";
-import { SAMPLE_CURRENT, SAMPLE_NEEDED, matchLabel, occupationScores } from "@/lib/plan";
+// The skill graph: current courses in a column on the left, and one node per
+// chosen career ("role") beside them. One role at a time expands into a titled
+// box that lays its recommended courses out on a term-by-term timeline taken
+// from that role's sequence (POST /plan). Prerequisite lines run from current
+// courses into the box and between the box's courses, from the parsed
+// requirements; without a sequence they fall back to the catalog links.
+// Pure: positions are computed here so the layout is testable.
+import type { Audit, PlanDetails, Recommendation } from "@/api/types";
+import { SAMPLE_CURRENT, SAMPLE_NEEDED, matchLabel, occupationScores, type Role } from "@/lib/plan";
 
-export type SkillNodeKind = "current" | "needed" | "career";
+// ---- layout (px)
 
-export interface SkillNodeData extends Record<string, unknown> {
-  kind: SkillNodeKind;
-  code?: string; // course code, for course nodes
+export const CARD_W = 220;
+export const CARD_H = 72;
+export const ROW_STEP = 88; // course cards, top to bottom
+export const ROLE_X = 340; // the roles column
+export const ROLE_H = 96; // a collapsed role node
+export const ROLE_GAP = 20;
+export const BOX_PAD = 16;
+export const BOX_HEADER = 48; // title and controls
+export const TIMELINE_H = 44; // the term markers' row
+export const COL_STEP = CARD_W + 48; // one timeline column
+
+// ---- graph model
+
+export type PlanStatus = "ready" | "loading" | "error" | "needs-audit";
+
+export interface RoleInput {
+  role: Role;
+  shown: Recommendation[];
+  plan: PlanDetails | undefined;
+  status: PlanStatus;
+}
+
+export interface CourseData extends Record<string, unknown> {
+  kind: "current" | "needed";
+  code: string;
   label: string;
   subtitle?: string;
   detail?: string;
+}
+
+export interface RoleData extends Record<string, unknown> {
+  soc: string;
+  label: string;
+  courses: string;
+  terms: string;
+  skills: string;
   sample?: boolean;
 }
 
-export interface SkillGraphNode {
-  id: string;
-  column: 0 | 1 | 2;
-  row: number;
-  data: SkillNodeData;
+export interface RoleBoxData extends Record<string, unknown> {
+  soc: string;
+  label: string;
+  count: number;
+  max: number;
+  /** The timeline line, relative to the box: from the first to the last marker. */
+  timeline: { y: number; x1: number; x2: number };
+  sample?: boolean;
 }
 
-export interface SkillGraphEdge {
+export interface TermData extends Record<string, unknown> {
+  label: string;
+  /** A status column ("Planning terms…") rather than a real term. */
+  pending?: boolean;
+}
+
+interface BaseNode {
+  id: string;
+  position: { x: number; y: number };
+  width: number;
+  height: number;
+  parentId?: string;
+}
+
+export type GraphNode =
+  | (BaseNode & { type: "course"; data: CourseData })
+  | (BaseNode & { type: "role"; data: RoleData })
+  | (BaseNode & { type: "roleBox"; data: RoleBoxData })
+  | (BaseNode & { type: "term"; data: TermData });
+
+export interface GraphEdge {
   id: string;
   source: string;
   target: string;
-  weight: number; // 0..1, drawn as stroke width/opacity
-  kind: "prerequisite" | "career";
+  /** prerequisite: current -> box course; inner: box course -> box course; *fallback: unparsed catalog links. */
+  kind: "prerequisite" | "inner" | "prerequisite-fallback" | "inner-fallback";
 }
 
 export interface SkillGraph {
-  nodes: SkillGraphNode[];
-  edges: SkillGraphEdge[];
+  nodes: GraphNode[];
+  edges: GraphEdge[];
   sample: boolean;
 }
 
-export const DEFAULT_NEEDED = 5;
+export const currentId = (code: string) => `current:${code}`;
+export const roleId = (soc: string) => `role:${soc}`;
+export const boxId = (soc: string) => `box:${soc}`;
+export const neededId = (soc: string, code: string) => `needed:${soc}:${code}`;
 
-const nodeId = (kind: SkillNodeKind, key: string) => `${kind}:${key}`;
+const STATUS_COLUMN: Record<Exclude<PlanStatus, "ready">, string> = {
+  loading: "Planning terms…",
+  error: "Terms unavailable",
+  "needs-audit": "Upload your audit to plan terms",
+};
 
-export function buildSkillGraph(
-  result: RecommendResponse | null,
-  audit: Audit | null,
-  careers: Occupation[],
-  neededCount = DEFAULT_NEEDED,
-): SkillGraph {
-  const rows: Recommendation[] = (result?.recommendations ?? []).slice(0, neededCount);
-  const careerNodes: SkillGraphNode[] = careers.map((career, i) => ({
-    id: nodeId("career", career.soc_code),
-    column: 2,
-    row: i,
-    data: { kind: "career", label: career.title, subtitle: career.soc_code },
+interface Column {
+  label: string;
+  pending?: boolean;
+  codes: string[];
+}
+
+/** The box's timeline: one column per planned term, then anything not scheduled. */
+export function timelineColumns(input: RoleInput): Column[] {
+  const shownCodes = input.shown.map((r) => r.code);
+  if (input.status !== "ready" || !input.plan) {
+    return [{ label: STATUS_COLUMN[input.status === "ready" ? "loading" : input.status], pending: true, codes: shownCodes }];
+  }
+  const columns: Column[] = input.plan.sequence.terms.map((term) => ({
+    label: `${term.term} · ${term.credits} cr`,
+    codes: term.courses.map((c) => c.code).filter((code) => shownCodes.includes(code)),
   }));
+  const placed = new Set(columns.flatMap((c) => c.codes));
+  const rest = shownCodes.filter((code) => !placed.has(code));
+  if (rest.length) columns.push({ label: "Not scheduled", codes: rest });
+  return columns.filter((c) => c.codes.length);
+}
 
-  if (!rows.length) {
-    return sampleGraph(careerNodes);
+function roleSummary(input: RoleInput): Pick<RoleData, "courses" | "terms" | "skills"> {
+  const n = input.shown.length;
+  const courses = `${n} recommended course${n === 1 ? "" : "s"}`;
+  if (input.status === "ready" && input.plan) {
+    const { terms } = input.plan.sequence;
+    const credits = terms.reduce((sum, t) => sum + t.credits, 0);
+    const gaps = input.plan.skill_gaps;
+    return {
+      courses,
+      terms: `${credits} cr · ${terms.length} term${terms.length === 1 ? "" : "s"}`,
+      skills: gaps.available ? `${gaps.skills_covered} of ${gaps.skills_considered} key skills covered` : "Skill coverage unavailable",
+    };
   }
+  const note = { loading: "…", error: "Plan unavailable", "needs-audit": "Upload your audit to plan", ready: "…" }[input.status];
+  return { courses, terms: note, skills: input.status === "loading" ? "…" : "" };
+}
 
-  // Without an audit (a reopened saved search before the PDF is re-uploaded) the
-  // current-courses column is simply empty: accounts never store courses taken.
-  const taken: { code: string; title?: string; status: string }[] = [];
-  for (const course of audit?.courses_in_progress ?? []) taken.push({ ...course, status: "In progress" });
-  for (const course of audit?.courses_completed ?? []) taken.push({ ...course, status: "Completed" });
-  const prereqCodes = new Set(rows.flatMap((r) => (r.prerequisites ?? []).map((p) => p.code)));
-  const maxCurrent = Math.max(3, neededCount);
-  const current = taken.filter((c) => prereqCodes.has(c.code)).slice(0, maxCurrent);
-  for (const course of taken) {
-    if (current.length >= maxCurrent) break;
-    if (!current.some((c) => c.code === course.code)) current.push(course);
-  }
+function takenCourses(audit: Audit | null): { code: string; title?: string; status: string }[] {
+  const out: { code: string; title?: string; status: string }[] = [];
+  const seen = new Set<string>();
+  const add = (list: { code: string; title?: string }[] | undefined, status: string) => {
+    for (const course of list ?? []) {
+      if (!course.code || seen.has(course.code)) continue;
+      seen.add(course.code);
+      out.push({ code: course.code, title: course.title, status });
+    }
+  };
+  add(audit?.courses_completed, "Completed");
+  add(audit?.courses_in_progress, "In progress");
+  add(audit?.courses_preregistered, "Registered");
+  return out;
+}
 
-  const top = rows[0]?.score ?? 0;
-  const nodes: SkillGraphNode[] = [
-    ...current.map((course, i) => ({
-      id: nodeId("current", course.code),
-      column: 0 as const,
-      row: i,
+export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expanded: string | null): SkillGraph {
+  if (!roles.some((r) => r.role.rows.length)) return sampleGraph();
+
+  // Left column: every completed, in-progress and registered course.
+  const taken = takenCourses(audit);
+  const left = new Set(taken.map((c) => c.code));
+  const nodes: GraphNode[] = taken.map((course, i) => ({
+    id: currentId(course.code),
+    type: "course",
+    position: { x: 0, y: i * ROW_STEP },
+    width: CARD_W,
+    height: CARD_H,
+    data: { kind: "current", code: course.code, label: course.code, subtitle: course.title, detail: course.status },
+  }));
+  const edges: GraphEdge[] = [];
+
+  let y = 0;
+  for (const input of roles) {
+    const soc = input.role.soc_code;
+    if (soc !== expanded) {
+      nodes.push({
+        id: roleId(soc),
+        type: "role",
+        position: { x: ROLE_X, y },
+        width: CARD_W + 40,
+        height: ROLE_H,
+        data: { soc, label: input.role.title, ...roleSummary(input) },
+      });
+      y += ROLE_H + ROLE_GAP;
+      continue;
+    }
+
+    const columns = timelineColumns(input);
+    const rows = Math.max(1, ...columns.map((c) => c.codes.length));
+    const width = BOX_PAD * 2 + Math.max(1, columns.length) * COL_STEP - (COL_STEP - CARD_W);
+    const height = BOX_HEADER + TIMELINE_H + rows * ROW_STEP + BOX_PAD - (ROW_STEP - CARD_H);
+    const box = boxId(soc);
+    nodes.push({
+      id: box,
+      type: "roleBox",
+      position: { x: ROLE_X, y },
+      width: Math.max(width, CARD_W + 120 + BOX_PAD * 2),
+      height,
       data: {
-        kind: "current" as const,
-        code: course.code,
-        label: course.code,
-        subtitle: course.title,
-        detail: course.status,
+        soc,
+        label: input.role.title,
+        count: input.shown.length,
+        max: input.role.rows.length,
+        timeline: {
+          y: BOX_HEADER + 9,
+          x1: BOX_PAD + 5,
+          x2: BOX_PAD + (columns.length - 1) * COL_STEP + 5,
+        },
       },
-    })),
-    ...rows.map((row, i) => ({
-      id: nodeId("needed", row.code),
-      column: 1 as const,
-      row: i,
-      data: {
-        kind: "needed" as const,
-        code: row.code,
-        label: row.code,
-        subtitle: row.title,
-        detail: `${matchLabel(row.score, top)} · ${row.credits} cr`,
-      },
-    })),
-    ...careerNodes,
-  ];
+    });
 
-  const edges: SkillGraphEdge[] = [];
-  for (const row of rows) {
-    for (const prereq of row.prerequisites ?? []) {
-      if (current.some((c) => c.code === prereq.code)) {
-        edges.push({
-          id: `p:${prereq.code}->${row.code}`,
-          source: nodeId("current", prereq.code),
-          target: nodeId("needed", row.code),
-          weight: 1,
-          kind: "prerequisite",
+    const rowByCode = new Map(input.shown.map((r) => [r.code, r]));
+    const top = input.shown.length ? (occupationScores(input.shown[0])[soc] ?? input.shown[0].score) : 0;
+    columns.forEach((column, col) => {
+      const x = BOX_PAD + col * COL_STEP;
+      nodes.push({
+        id: `term:${soc}:${col}`,
+        type: "term",
+        parentId: box,
+        position: { x, y: BOX_HEADER },
+        width: CARD_W,
+        height: TIMELINE_H,
+        data: { label: column.label, pending: column.pending },
+      });
+      column.codes.forEach((code, row) => {
+        const rec = rowByCode.get(code);
+        const score = rec ? (occupationScores(rec)[soc] ?? rec.score) : 0;
+        nodes.push({
+          id: neededId(soc, code),
+          type: "course",
+          parentId: box,
+          position: { x, y: BOX_HEADER + TIMELINE_H + row * ROW_STEP },
+          width: CARD_W,
+          height: CARD_H,
+          data: {
+            kind: "needed",
+            code,
+            label: code,
+            subtitle: rec?.title,
+            detail: rec ? `${matchLabel(score, top)} · ${rec.credits} cr` : undefined,
+          },
         });
+      });
+    });
+
+    // Prerequisite lines for the open role only.
+    const inBox = new Set(columns.flatMap((c) => c.codes));
+    const add = (source: string, target: string, kind: GraphEdge["kind"]) => {
+      const id = `${kind}:${source}->${target}`;
+      if (!edges.some((e) => e.id === id)) edges.push({ id, source, target, kind });
+    };
+    const planned = input.status === "ready" && input.plan
+      ? input.plan.sequence.terms.flatMap((t) => t.courses).filter((c) => inBox.has(c.code))
+      : null;
+    if (planned) {
+      // Parsed requirements: every taken course that meets a clause, and the planned course waited on.
+      for (const course of planned) {
+        for (const code of course.satisfied_by ?? []) {
+          if (left.has(code)) add(currentId(code), neededId(soc, course.code), "prerequisite");
+        }
+        for (const code of course.after) {
+          if (inBox.has(code)) add(neededId(soc, code), neededId(soc, course.code), "inner");
+        }
+      }
+    } else {
+      // No sequence yet: the catalog's flat prerequisite links ("or" options included).
+      for (const rec of input.shown) {
+        for (const { code } of rec.prerequisites ?? []) {
+          if (left.has(code)) add(currentId(code), neededId(soc, rec.code), "prerequisite-fallback");
+          else if (inBox.has(code)) add(neededId(soc, code), neededId(soc, rec.code), "inner-fallback");
+        }
       }
     }
-    const scores = occupationScores(row);
-    const best = Math.max(0, ...careers.map((c) => scores[c.soc_code] ?? 0));
-    for (const career of careers) {
-      const score = scores[career.soc_code];
-      edges.push({
-        id: `c:${row.code}->${career.soc_code}`,
-        source: nodeId("needed", row.code),
-        target: nodeId("career", career.soc_code),
-        weight: best > 0 && score !== undefined ? Math.max(0.15, score / best) : 0.5,
-        kind: "career",
-      });
-    }
+    y += height + ROLE_GAP;
   }
+
+  // Parents before children, as React Flow requires.
+  nodes.sort((a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)));
   return { nodes, edges, sample: false };
 }
 
-function sampleGraph(careerNodes: SkillGraphNode[]): SkillGraph {
-  const careers = careerNodes.length
-    ? careerNodes
-    : [{ id: "career:sample", column: 2 as const, row: 0, data: { kind: "career" as const, label: "Your careers" } }];
-  const nodes: SkillGraphNode[] = [
-    ...SAMPLE_CURRENT.map((code, i) => ({
-      id: nodeId("current", code),
-      column: 0 as const,
-      row: i,
-      data: { kind: "current" as const, code, label: code, sample: true },
-    })),
-    ...SAMPLE_NEEDED.map((code, i) => ({
-      id: nodeId("needed", code),
-      column: 1 as const,
-      row: i,
-      data: { kind: "needed" as const, code, label: code, sample: true },
-    })),
-    ...careers,
-  ];
-  const edges: SkillGraphEdge[] = SAMPLE_CURRENT.map((code, i) => ({
-    id: `p:${code}->${SAMPLE_NEEDED[i]}`,
-    source: nodeId("current", code),
-    target: nodeId("needed", SAMPLE_NEEDED[i]),
-    weight: 1,
-    kind: "prerequisite" as const,
+/** Shown when there are no recommendations: labelled sample courses and one sample role. */
+function sampleGraph(): SkillGraph {
+  const nodes: GraphNode[] = SAMPLE_CURRENT.map((code, i) => ({
+    id: currentId(code),
+    type: "course" as const,
+    position: { x: 0, y: i * ROW_STEP },
+    width: CARD_W,
+    height: CARD_H,
+    data: { kind: "current" as const, code, label: code, detail: "Sample" },
   }));
-  for (const needed of SAMPLE_NEEDED) {
-    for (const career of careers) {
-      edges.push({ id: `c:${needed}->${career.id}`, source: nodeId("needed", needed), target: career.id, weight: 1, kind: "career" });
-    }
-  }
-  return { nodes, edges, sample: true };
-}
-
-export const COLUMN_X = [0, 360, 720] as const;
-export const ROW_GAP = 96;
-
-/** Columns are centred vertically against the tallest one. */
-export function positionFor(node: SkillGraphNode, columnSizes: [number, number, number]): { x: number; y: number } {
-  const tallest = Math.max(...columnSizes, 1);
-  const offset = ((tallest - columnSizes[node.column]) * ROW_GAP) / 2;
-  return { x: COLUMN_X[node.column], y: offset + node.row * ROW_GAP };
+  nodes.push({
+    id: roleId("sample"),
+    type: "role",
+    position: { x: ROLE_X, y: 0 },
+    width: CARD_W + 40,
+    height: ROLE_H,
+    data: {
+      soc: "sample",
+      label: "Your careers",
+      courses: `${SAMPLE_NEEDED.length} sample courses`,
+      terms: "Search to plan terms",
+      skills: "",
+      sample: true,
+    },
+  });
+  return { nodes, edges: [], sample: true };
 }

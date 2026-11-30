@@ -68,6 +68,13 @@ export interface Recommendation {
   prerequisites?: { code: string; met?: boolean }[];
 }
 
+/** One chosen career's own ranking: course codes, best match for that career first. */
+export interface RoleSet {
+  soc_code: string;
+  title: string;
+  courses: string[];
+}
+
 export interface RecommendResponse {
   session_id: string;
   search_id?: string | null;
@@ -78,6 +85,8 @@ export interface RecommendResponse {
   recommendations: Recommendation[];
   unmatched: { code: string; requirement_blocks?: string[] }[];
   candidate_count?: number;
+  /** Absent on searches saved before per-role ranking. */
+  roles?: RoleSet[];
 }
 
 export interface Evidence {
@@ -124,6 +133,8 @@ export interface PlanCourse {
   credit_label: string | null;
   /** Planned courses this one waits for. */
   after: string[];
+  /** Taken courses that meet one of its requirements (every option of a "one of"). */
+  satisfied_by: string[];
 }
 
 export interface PlanTerm {

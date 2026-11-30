@@ -105,7 +105,8 @@ def test_course_waits_for_a_planned_prerequisite():
     assert [t["term"] for t in result["terms"]] == ["Spring 2027", "Fall 2027"]
     assert [c["code"] for c in result["terms"][0]["courses"]] == ["ITSC 3155"]
     assert result["terms"][1]["courses"][0] == {
-        "code": "ITSC 4155", "title": "Title ITSC 4155", "credits": 3, "credit_label": "3", "after": ["ITSC 3155"]}
+        "code": "ITSC 4155", "title": "Title ITSC 4155", "credits": 3, "credit_label": "3", "after": ["ITSC 3155"],
+        "satisfied_by": ["ITSC 2214"]}
     assert result["checks"] == []
 
 
@@ -157,6 +158,15 @@ def test_a_prerequisite_loop_still_places_every_course():
     result = sequence(rows, ["AAAA 1000", "BBBB 1000"], credits=3)
     assert sorted(c["code"] for t in result["terms"] for c in t["courses"]) == ["AAAA 1000", "BBBB 1000"]
     assert result["unscheduled"] == []
+
+
+def test_satisfied_by_lists_every_taken_course_meeting_a_clause():
+    audit = {**AUDIT, "courses_in_progress": [{"code": "MATH 1120"}], "courses_preregistered": [{"code": "PHYS 2101L"}]}
+    rows = [course("STAT 3110", prerequisite="MATH 1241 or MATH 1120 or ITSC 1213; and ITSC 9000",
+                   corequisite="PHYS 2101L")]
+    placed = sequence(rows, ["STAT 3110"], audit=audit)["terms"][0]["courses"][0]
+    # Both taken alternatives of the "or" clause, the registered corequisite, nothing untaken.
+    assert placed["satisfied_by"] == ["MATH 1120", "ITSC 1213", "PHYS 2101L"]
 
 
 def test_codes_missing_from_the_catalog_are_reported():

@@ -70,12 +70,15 @@ export function useContinueWithAudit() {
       current.setPendingFile(null);
       const plan = current.plan;
       if (plan) {
-        current.setPlan({
-          ...plan,
-          prefs: { ...plan.prefs, filename: file.name },
-          recommendation: plan.recommendation ? enrichFromAudit(plan.recommendation, payload.audit) : null,
-          needsAudit: false,
-        });
+        current.setPlan(
+          {
+            ...plan,
+            prefs: { ...plan.prefs, filename: file.name },
+            recommendation: plan.recommendation ? enrichFromAudit(plan.recommendation, payload.audit) : null,
+            needsAudit: false,
+          },
+          { keepView: true },
+        );
       }
       toast.success("Audit loaded. You can keep asking questions.");
       return true;

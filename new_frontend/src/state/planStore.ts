@@ -35,6 +35,10 @@ interface PlanState {
 
   // Results
   plan: Plan | null;
+  /** The one role box open in the graph (soc code). */
+  expandedRole: string | null;
+  /** Courses shown per role (soc code -> count); DEFAULT_ROLE_COUNT when absent. */
+  roleCounts: Record<string, number>;
   messages: ChatMessage[];
   searching: boolean;
   replying: boolean;
@@ -52,7 +56,10 @@ interface PlanState {
   setPriority: (priority: Priority) => void;
   setAuditSession: (session: { sessionId: string; audit: Audit; filename: string | null }) => void;
   setFileRemoved: (value: boolean) => void;
-  setPlan: (plan: Plan | null) => void;
+  /** A new plan resets the graph view; `keepView` keeps it (same search, audit re-uploaded). */
+  setPlan: (plan: Plan | null, options?: { keepView?: boolean }) => void;
+  setExpandedRole: (soc: string | null) => void;
+  setRoleCount: (soc: string, count: number) => void;
   setMessages: (messages: ChatMessage[]) => void;
   appendMessage: (message: ChatMessage) => void;
   setSearching: (value: boolean) => void;
@@ -79,6 +86,8 @@ export const usePlanStore = create<PlanState>((set) => ({
   filename: null,
 
   plan: null,
+  expandedRole: null,
+  roleCounts: {},
   messages: [],
   searching: false,
   replying: false,
@@ -109,7 +118,15 @@ export const usePlanStore = create<PlanState>((set) => ({
   setPriority: (priority) => set({ priority }),
   setAuditSession: ({ sessionId, audit, filename }) => set({ sessionId, audit, filename, fileRemoved: false }),
   setFileRemoved: (fileRemoved) => set({ fileRemoved }),
-  setPlan: (plan) => set({ plan }),
+  setPlan: (plan, options) =>
+    set(() => {
+      if (options?.keepView) return { plan };
+      const careers = plan?.prefs.careers ?? [];
+      // A single role opens straight away; several start collapsed.
+      return { plan, roleCounts: {}, expandedRole: careers.length === 1 ? careers[0].soc_code : null };
+    }),
+  setExpandedRole: (expandedRole) => set({ expandedRole }),
+  setRoleCount: (soc, count) => set((s) => ({ roleCounts: { ...s.roleCounts, [soc]: Math.max(1, count) } })),
   setMessages: (messages) => set({ messages }),
   appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
   setSearching: (searching) => set({ searching }),
@@ -121,6 +138,8 @@ export const usePlanStore = create<PlanState>((set) => ({
       filename: null,
       fileRemoved: false,
       plan: null,
+      expandedRole: null,
+      roleCounts: {},
       messages: [],
       replying: false,
     }),

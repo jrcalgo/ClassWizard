@@ -12,6 +12,34 @@ describe("career selection", () => {
     expect(Object.keys(usePlanStore.getState().selectedCareers)).toHaveLength(MAX_CAREERS - 1);
   });
 
+  it("a new plan auto-opens a single role, keeps several collapsed, and resets counts", () => {
+    const plan = (n: number) => ({
+      prefs: {
+        filename: "a.pdf",
+        careers: [{ soc_code: "r1", title: "One" }, { soc_code: "r2", title: "Two" }].slice(0, n),
+        credits: 15,
+        include_summer: true,
+        priority: "Finish sooner" as const,
+      },
+      recommendation: null,
+      recommendError: null,
+      searchId: null,
+    });
+    const store = usePlanStore.getState();
+    store.setPlan(plan(1));
+    expect(usePlanStore.getState().expandedRole).toBe("r1");
+    store.setRoleCount("r1", 3);
+    store.setPlan(plan(1), { keepView: true }); // same search, audit re-uploaded
+    expect(usePlanStore.getState().roleCounts).toEqual({ r1: 3 });
+    store.setPlan(plan(2));
+    expect(usePlanStore.getState()).toMatchObject({ expandedRole: null, roleCounts: {} });
+    store.setExpandedRole("r2");
+    store.setExpandedRole("r1"); // one at a time
+    expect(usePlanStore.getState().expandedRole).toBe("r1");
+    store.setRoleCount("r1", 0);
+    expect(usePlanStore.getState().roleCounts.r1).toBe(1);
+  });
+
   it("clearAudit drops everything that depended on the audit", () => {
     usePlanStore.setState({ sessionId: "a".repeat(32), messages: [{ role: "assistant", content: "hi" }] });
     usePlanStore.getState().clearAudit();

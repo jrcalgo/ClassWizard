@@ -13,7 +13,7 @@ import { AuditUpload, CareerMenu } from "@/features/search/SearchMenu";
 import { useRunSearch } from "@/features/search/useRunSearch";
 import { TopBar } from "@/layout/TopBar";
 import { filterGroups, groupCount } from "@/lib/careers";
-import { MAX_CAREERS, auditSummary, enrichFromAudit, storableSeed } from "@/lib/plan";
+import { MAX_CAREERS, auditSummary, enrichFromAudit, roleSets, shownRows, storableSeed } from "@/lib/plan";
 import * as utils from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
 
@@ -211,10 +211,20 @@ describe("saved searches never carry the audit", () => {
     expect(enriched.recommendations[0].requirement_blocks).toEqual(["Major"]);
   });
 
-  it("draws the saved courses and careers even before the audit is back", () => {
-    const graph = buildSkillGraph(result, null, [{ soc_code: "15-1252.00", title: "Software Developers" }]);
+  it("draws the saved courses per role even before the audit is back", () => {
+    const careers = [{ soc_code: "15-1252.00", title: "Software Developers" }];
+    const roles = roleSets(result, careers).map((role) => ({
+      role,
+      shown: shownRows({}, role),
+      plan: undefined,
+      status: "needs-audit" as const,
+    }));
+    const graph = buildSkillGraph(roles, null, "15-1252.00");
     expect(graph.sample).toBe(false);
-    expect(graph.nodes.filter((n) => n.column === 0)).toHaveLength(0);
-    expect(graph.nodes.filter((n) => n.column === 1).map((n) => n.data.label)).toEqual(["ITSC 3155", "ITSC 3160"]);
+    expect(graph.nodes.filter((n) => n.id.startsWith("current:"))).toHaveLength(0);
+    expect(graph.nodes.filter((n) => n.id.startsWith("needed:")).map((n) => n.type === "course" && n.data.label)).toEqual([
+      "ITSC 3155",
+      "ITSC 3160",
+    ]);
   });
 });

@@ -158,11 +158,16 @@ def build_sequence(conn, audit: dict, catalog: str, course_codes: list[str], cre
     before: dict[str, set[str]] = {code: set() for code in courses}  # planned, in an earlier term
     with_: dict[str, set[str]] = {code: set() for code in courses}   # planned, earlier or same term
     checks: dict[str, list[list[str]]] = {}
+    satisfied_by: dict[str, list[str]] = {code: [] for code in courses}  # taken courses meeting a clause
     for code in courses:
         for timing, text in requirements[code]:
             for clause in requirement_clauses(text):
                 clause = [c for c in clause if c != code]
-                if not clause or any(c in done for c in clause):
+                met = [c for c in clause if c in done]
+                for taken in met:
+                    if taken not in satisfied_by[code]:
+                        satisfied_by[code].append(taken)
+                if not clause or met:
                     continue
                 options = [c for c in clause if c in planned]
                 if options:
@@ -216,7 +221,8 @@ def build_sequence(conn, audit: dict, catalog: str, course_codes: list[str], cre
                 "credits": used,
                 "courses": [
                     {**{k: courses[c][k] for k in ("code", "title", "credits", "credit_label")},
-                     "after": sorted(before[c] | with_[c])}
+                     "after": sorted(before[c] | with_[c]),
+                     "satisfied_by": satisfied_by[c]}
                     for c in sorted(chosen, key=lambda c: rank.get(c, 0))
                 ],
             })

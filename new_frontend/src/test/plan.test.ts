@@ -62,18 +62,23 @@ describe("text helpers", () => {
     expect(scoreCaption({ scoring_method: "cosine_similarity" })).toBe("Description similarity");
   });
 
-  it("seeds the chat from the top three recommendations", () => {
+  it("seeds the chat with each role's top three courses", () => {
     const result = {
+      occupations: prefs.careers,
       recommendations: [
         { code: "A 1", title: "One" },
         { code: "B 2", title: "Two" },
         { code: "C 3", title: "Three" },
         { code: "D 4", title: "Four" },
       ],
+      roles: [
+        { soc_code: "15-1252.00", title: "Software Developers", courses: ["A 1", "B 2", "C 3", "D 4"] },
+        { soc_code: "15-2051.00", title: "Data Scientists", courses: ["D 4", "A 1"] },
+      ],
     } as RecommendResponse;
     const seed = recommendationSeed(prefs, audit, result);
-    expect(seed).toContain("A 1 One, B 2 Two, C 3 Three.");
-    expect(seed).not.toContain("D 4");
+    expect(seed).toContain("- For Software Developers: A 1 One, B 2 Two, C 3 Three.");
+    expect(seed).toContain("- For Data Scientists: D 4 Four, A 1 One.");
     expect(recommendationSeed(prefs, audit, null)).toBe(`Parsed audit.pdf. ${auditSummary(audit)}`);
   });
 });

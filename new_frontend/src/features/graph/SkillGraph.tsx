@@ -11,114 +11,249 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { GraduationCap, Map as MapIcon, Minus, Plus } from "lucide-react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { ChevronUp, GraduationCap, Map as MapIcon, Minus, Plus } from "lucide-react";
+import { memo, useEffect, useMemo } from "react";
 
 import { useConceptMapCourses } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useRolePlans } from "@/features/plan/useRolePlans";
 import { cn, mapKey } from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
 import { useThemeStore } from "@/theme/theme";
 
-import { DEFAULT_NEEDED, buildSkillGraph, positionFor, type SkillNodeData } from "./buildSkillGraph";
+import {
+  buildSkillGraph,
+  type CourseData,
+  type GraphEdge,
+  type PlanStatus,
+  type RoleBoxData,
+  type RoleData,
+  type RoleInput,
+  type TermData,
+} from "./buildSkillGraph";
 
-type SkillNode = Node<SkillNodeData & { hasMap: boolean }>;
+type CourseNode = Node<CourseData & { hasMap: boolean }, "course">;
+type RoleNode = Node<RoleData, "role">;
+type RoleBoxNode = Node<RoleBoxData, "roleBox">;
+type TermNode = Node<TermData, "term">;
 
-const SkillNodeView = memo(function SkillNodeView({ data }: NodeProps<SkillNode>) {
-  const isCourse = data.kind !== "career";
+const handle = "!h-2 !w-2 !border-0 !bg-muted";
+
+const CourseNodeView = memo(function CourseNodeView({ data }: NodeProps<CourseNode>) {
   const body = (
     <div
       className={cn(
-        "w-[220px] rounded-[10px] border-[1.5px] px-3 py-2 text-left shadow-sm transition-shadow",
-        data.kind === "current" && "border-green bg-card-alt",
-        data.kind === "needed" && "border-gold bg-card-alt",
-        data.kind === "career" && "border-green bg-green text-on-green",
-        isCourse && data.hasMap && "cursor-pointer hover:shadow-md hover:ring-2 hover:ring-green/40",
+        "h-[72px] w-[220px] rounded-[10px] border-[1.5px] bg-card-alt px-3 py-2 text-left shadow-sm transition-shadow",
+        data.kind === "current" ? "border-green" : "border-gold",
+        data.hasMap && "cursor-pointer hover:shadow-md hover:ring-2 hover:ring-green/40",
       )}
     >
       <div className="flex items-center gap-1.5">
-        {data.kind === "career" && <GraduationCap className="h-3.5 w-3.5 shrink-0" />}
         <span className="truncate text-[13px] font-bold">{data.label}</span>
-        {isCourse && data.hasMap && <MapIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />}
+        {data.hasMap && <MapIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />}
       </div>
-      {data.subtitle && (
-        <div className={cn("truncate text-xs", data.kind === "career" ? "opacity-80" : "text-muted")}>
-          {data.subtitle}
-        </div>
-      )}
+      {data.subtitle && <div className="truncate text-xs text-muted">{data.subtitle}</div>}
       {data.detail && <div className="mt-0.5 truncate text-[11px] font-medium text-muted">{data.detail}</div>}
-      {data.kind !== "current" && <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-muted" />}
-      {data.kind !== "career" && <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-muted" />}
+      {data.kind === "needed" && <Handle type="target" position={Position.Left} className={handle} />}
+      <Handle type="source" position={Position.Right} className={handle} />
     </div>
   );
-  const tip = isCourse
-    ? data.hasMap
-      ? "Open this course's concept map"
-      : "No concept map for this course"
-    : data.label;
   return (
     <Tooltip delayDuration={400}>
       <TooltipTrigger asChild>{body}</TooltipTrigger>
       <TooltipContent side="top">
         <div className="font-semibold">{data.label}</div>
-        {data.subtitle && data.kind !== "career" && <div>{data.subtitle}</div>}
-        <div className="text-muted">{tip}</div>
+        {data.subtitle && <div>{data.subtitle}</div>}
+        <div className="text-muted">{data.hasMap ? "Open this course's concept map" : "No concept map for this course"}</div>
       </TooltipContent>
     </Tooltip>
   );
 });
 
-const nodeTypes = { skill: SkillNodeView };
+const RoleNodeView = memo(function RoleNodeView({ data }: NodeProps<RoleNode>) {
+  return (
+    <div
+      className="flex h-[96px] w-[260px] cursor-pointer flex-col justify-center rounded-[12px] border-[1.5px] border-green bg-green px-3.5 py-2 text-left text-on-green shadow-sm transition-shadow hover:shadow-md hover:ring-2 hover:ring-green/40"
+      title={data.sample ? undefined : `Show ${data.label}'s recommended courses`}
+      data-testid="role-node"
+    >
+      <div className="flex items-center gap-1.5">
+        <GraduationCap className="h-4 w-4 shrink-0" />
+        <span className="truncate text-sm font-bold">{data.label}</span>
+      </div>
+      <div className="mt-1 truncate text-xs opacity-90">{data.courses}</div>
+      {data.terms && <div className="truncate text-xs opacity-80">{data.terms}</div>}
+      {data.skills && <div className="truncate text-xs opacity-80">{data.skills}</div>}
+    </div>
+  );
+});
 
-const HEADINGS = ["Current courses", "Courses needed", "Careers"];
+const RoleBoxView = memo(function RoleBoxView({ data, width, height }: NodeProps<RoleBoxNode>) {
+  const setExpandedRole = usePlanStore((s) => s.setExpandedRole);
+  const setRoleCount = usePlanStore((s) => s.setRoleCount);
+  const { timeline } = data;
+  return (
+    <div
+      className="relative rounded-[14px] border-2 border-green/70 bg-green/[0.04]"
+      style={{ width, height }}
+      role="group"
+      aria-label={`${data.label} recommended courses`}
+    >
+      <div className="flex h-[48px] items-center gap-2 px-4">
+        <GraduationCap className="h-4 w-4 shrink-0 text-green" />
+        <span className="truncate text-sm font-bold">{data.label}</span>
+        <div className="nodrag nopan ml-auto flex items-center gap-1 text-xs">
+          <span className="text-muted">Courses</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            aria-label={`Show fewer courses for ${data.label}`}
+            disabled={data.count <= 1}
+            onClick={(e) => {
+              e.stopPropagation();
+              setRoleCount(data.soc, data.count - 1);
+            }}
+          >
+            <Minus />
+          </Button>
+          <span className="w-5 text-center font-semibold tabular-nums">{data.count}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            aria-label={`Show more courses for ${data.label}`}
+            disabled={data.count >= data.max}
+            onClick={(e) => {
+              e.stopPropagation();
+              setRoleCount(data.soc, data.count + 1);
+            }}
+          >
+            <Plus />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            aria-label={`Collapse ${data.label}`}
+            title="Collapse"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpandedRole(null);
+            }}
+          >
+            <ChevronUp />
+          </Button>
+        </div>
+      </div>
+      {timeline.x2 > timeline.x1 && (
+        <div
+          className="pointer-events-none absolute h-0.5 bg-green/50"
+          style={{ top: timeline.y, left: timeline.x1, width: timeline.x2 - timeline.x1 }}
+          aria-hidden
+        />
+      )}
+    </div>
+  );
+});
+
+const TermNodeView = memo(function TermNodeView({ data }: NodeProps<TermNode>) {
+  return (
+    <div className="flex w-[220px] flex-col items-start" data-testid="term-marker">
+      <span
+        className={cn("h-3 w-3 rounded-full border-2 border-green", data.pending ? "bg-card" : "bg-green")}
+        aria-hidden
+      />
+      <span className={cn("mt-1 text-xs font-semibold", data.pending && "font-normal italic text-muted")}>
+        {data.label}
+      </span>
+    </div>
+  );
+});
+
+const nodeTypes = { course: CourseNodeView, role: RoleNodeView, roleBox: RoleBoxView, term: TermNodeView };
+
+const EDGE_STYLE: Record<GraphEdge["kind"], { stroke: string; opacity: number; animated: boolean }> = {
+  prerequisite: { stroke: "rgb(var(--cw-green))", opacity: 0.9, animated: true },
+  inner: { stroke: "rgb(var(--cw-green))", opacity: 0.9, animated: true },
+  "prerequisite-fallback": { stroke: "rgb(var(--cw-muted))", opacity: 0.45, animated: true },
+  "inner-fallback": { stroke: "rgb(var(--cw-muted))", opacity: 0.45, animated: true },
+};
+
+/** Room for the legend along the top and the zoom controls at the bottom left. */
+const FIT_PADDING = { top: "64px", right: "24px", bottom: "24px", left: "64px" } as const;
+
+function statusOf(query: { isPending: boolean; isError: boolean; data?: unknown }, ready: boolean): PlanStatus {
+  if (!ready) return "needs-audit";
+  if (query.isError) return "error";
+  if (query.data) return "ready";
+  return "loading";
+}
 
 function GraphInner({ actions }: { actions?: React.ReactNode }) {
-  const plan = usePlanStore((s) => s.plan);
   const audit = usePlanStore((s) => s.audit);
+  const expanded = usePlanStore((s) => s.expandedRole);
+  const setExpandedRole = usePlanStore((s) => s.setExpandedRole);
   const openConceptMap = usePlanStore((s) => s.openConceptMap);
   const resolved = useThemeStore((s) => s.resolved);
   const { data: mapCourses } = useConceptMapCourses();
-  const [neededCount, setNeededCount] = useState(DEFAULT_NEEDED);
+  const { roles, ready } = useRolePlans();
   const { fitView } = useReactFlow();
 
   const available = useMemo(() => new Set(mapCourses ?? []), [mapCourses]);
-  const total = plan?.recommendation?.recommendations.length ?? 0;
-  const graph = useMemo(
-    () => buildSkillGraph(plan?.recommendation ?? null, audit, plan?.prefs.careers ?? [], neededCount),
-    [plan, audit, neededCount],
+  const inputs: RoleInput[] = roles.map(({ role, shown, query }) => ({
+    role,
+    shown,
+    plan: query.data,
+    status: statusOf(query, ready && shown.length > 0),
+  }));
+  // Rebuild only when something the layout uses changes.
+  const signature = JSON.stringify(
+    inputs.map((i) => [i.role.soc_code, i.shown.map((r) => r.code), i.status, i.plan?.sequence.terms, i.plan?.skill_gaps.skills_covered]),
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const graph = useMemo(() => buildSkillGraph(inputs, audit, expanded), [signature, audit, expanded]);
+  const unparsed = graph.edges.some((e) => e.kind.endsWith("fallback"));
 
   const { nodes, edges } = useMemo(() => {
-    const sizes: [number, number, number] = [0, 0, 0];
-    for (const node of graph.nodes) sizes[node.column] += 1;
-    const flowNodes: SkillNode[] = graph.nodes.map((node) => ({
+    const flowNodes: Node[] = graph.nodes.map((node) => ({
       id: node.id,
-      type: "skill",
-      position: positionFor(node, sizes),
-      data: { ...node.data, hasMap: Boolean(node.data.code && available.has(mapKey(node.data.code))) },
-      draggable: true,
+      type: node.type,
+      position: node.position,
+      width: node.width,
+      height: node.height,
+      ...(node.parentId ? { parentId: node.parentId, extent: "parent" as const } : {}),
+      data:
+        node.type === "course"
+          ? { ...node.data, hasMap: available.has(mapKey(node.data.code)) }
+          : node.data,
+      draggable: node.type !== "term",
+      selectable: node.type !== "term",
       connectable: false,
+      ...(node.type === "roleBox" ? { style: { zIndex: 0 } } : {}),
     }));
-    const flowEdges: Edge[] = graph.edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      type: "default",
-      animated: edge.kind === "prerequisite",
-      style: {
-        stroke: edge.kind === "prerequisite" ? "rgb(var(--cw-green))" : "rgb(var(--cw-muted))",
-        strokeWidth: 1 + edge.weight * 2,
-        opacity: 0.35 + edge.weight * 0.6,
-      },
-    }));
+    const flowEdges: Edge[] = graph.edges.map((edge) => {
+      const style = EDGE_STYLE[edge.kind];
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: "default",
+        animated: style.animated,
+        zIndex: 10, // above the role box, so lines into it stay visible
+        style: { stroke: style.stroke, strokeWidth: 1.75, opacity: style.opacity },
+      };
+    });
     return { nodes: flowNodes, edges: flowEdges };
   }, [graph, available]);
 
+  // Refit when a role opens or closes, or its courses or terms change.
+  const layoutKey = graph.nodes.map((n) => `${n.id}@${n.position.x},${n.position.y}`).join("|");
   useEffect(() => {
-    const id = window.requestAnimationFrame(() => fitView({ padding: 0.15, duration: 200 }));
+    const id = window.requestAnimationFrame(() => fitView({ padding: FIT_PADDING, duration: 250 }));
     return () => window.cancelAnimationFrame(id);
-  }, [nodes.length, edges.length, fitView]);
+  }, [layoutKey, fitView]);
 
   return (
     <div className="relative h-full w-full">
@@ -128,67 +263,48 @@ function GraphInner({ actions }: { actions?: React.ReactNode }) {
         nodeTypes={nodeTypes}
         colorMode={resolved}
         fitView
-        fitViewOptions={{ padding: 0.15 }}
-        minZoom={0.2}
+        fitViewOptions={{ padding: FIT_PADDING }}
+        minZoom={0.15}
         maxZoom={2}
         nodesConnectable={false}
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => {
-          const data = node.data as SkillNode["data"];
-          if (data.code && data.hasMap) openConceptMap(mapKey(data.code));
+          if (node.type === "role") {
+            const data = node.data as RoleData;
+            if (!data.sample) setExpandedRole(data.soc);
+          } else if (node.type === "course") {
+            const data = node.data as CourseNode["data"];
+            if (data.hasMap) openConceptMap(mapKey(data.code));
+          }
         }}
-        aria-label="Skill graph: current courses, courses needed, and careers"
+        aria-label="Skill graph: current courses and recommended courses for each career"
       >
         <Background gap={24} size={1} color="rgb(var(--cw-border))" />
         <Controls showInteractive={false} position="bottom-left" />
       </ReactFlow>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-btn border bg-card/90 px-3 py-1.5 text-xs text-muted shadow-sm backdrop-blur">
-          {HEADINGS.map((heading, i) => (
-            <span key={heading} className="flex items-center gap-1.5">
-              <span
-                className={cn(
-                  "inline-block h-2.5 w-2.5 rounded-sm border-[1.5px]",
-                  i === 0 && "border-green bg-card-alt",
-                  i === 1 && "border-gold bg-card-alt",
-                  i === 2 && "border-green bg-green",
-                )}
-              />
-              {heading}
-            </span>
-          ))}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-btn border bg-card/90 px-3 py-1.5 text-xs text-muted shadow-sm backdrop-blur">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-green bg-card-alt" />
+            Current courses
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-gold bg-card-alt" />
+            Recommended courses
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-sm border-[1.5px] border-green bg-green" />
+            Job role
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t-2 border-dashed border-green" />
+            Prerequisite{unparsed ? " (unparsed catalog links in grey)" : ""}
+          </span>
           {graph.sample && <span className="font-semibold text-gold">Sample data</span>}
+          {!graph.sample && !expanded && roles.length > 0 && <span>Click a role to see its courses</span>}
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-        {!graph.sample && total > 1 && (
-          <div className="flex items-center gap-1 rounded-btn border bg-card/90 px-1.5 py-1 text-xs shadow-sm backdrop-blur">
-            <span className="px-1 text-muted">Courses shown</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6"
-              aria-label="Show fewer courses"
-              disabled={neededCount <= 1}
-              onClick={() => setNeededCount((n) => Math.max(1, n - 1))}
-            >
-              <Minus />
-            </Button>
-            <span className="w-5 text-center font-semibold tabular-nums">{Math.min(neededCount, total)}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6"
-              aria-label="Show more courses"
-              disabled={neededCount >= total}
-              onClick={() => setNeededCount((n) => Math.min(total, n + 1))}
-            >
-              <Plus />
-            </Button>
-          </div>
-        )}
-        {actions}
-        </div>
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
       </div>
     </div>
   );

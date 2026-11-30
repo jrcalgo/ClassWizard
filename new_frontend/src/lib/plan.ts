@@ -1,6 +1,15 @@
 // Pure helpers ported from the Streamlit app (frontend/src/app.py) so behaviour matches.
 import { ApiError } from "@/api/client";
-import type { Audit, ChatMessage, Evidence, ExplainResponse, PlanPrefs, RecommendResponse } from "@/api/types";
+import type {
+  Audit,
+  ChatMessage,
+  Evidence,
+  ExplainResponse,
+  Occupation,
+  PlanPrefs,
+  Recommendation,
+  RecommendResponse,
+} from "@/api/types";
 
 export const MAX_CAREERS = 5; // backend/main.py _MAX_CAREERS
 export const FALLBACK_SOURCES = 3; // sources shown when the model's answer is unavailable
@@ -56,6 +65,58 @@ export function bestOccupation(row: RecommendResponse["recommendations"][number]
   return best;
 }
 
+// ---- per-role recommendations
+
+export const DEFAULT_ROLE_COUNT = 5;
+
+/** One chosen career with every recommended course ranked for it alone. */
+export interface Role {
+  soc_code: string;
+  title: string;
+  rows: Recommendation[];
+}
+
+/**
+ * Each career's own ranking. Uses the server's `roles`; searches saved before
+ * per-role ranking have none, so their courses are re-ranked by each career's score.
+ */
+export function roleSets(result: RecommendResponse | null, careers: Occupation[]): Role[] {
+  const titles = new Map([...careers, ...(result?.occupations ?? [])].map((o) => [o.soc_code, o.title]));
+  const rows = result?.recommendations ?? [];
+  if (result?.roles?.length) {
+    const byCode = new Map(rows.map((r) => [r.code, r]));
+    return result.roles.map((role) => ({
+      soc_code: role.soc_code,
+      title: titles.get(role.soc_code) ?? role.title,
+      rows: role.courses.map((code) => byCode.get(code)).filter((r): r is Recommendation => Boolean(r)),
+    }));
+  }
+  const socs = result?.occupations.length ? result.occupations : careers;
+  return socs.map(({ soc_code }) => ({
+    soc_code,
+    title: titles.get(soc_code) ?? soc_code,
+    rows: [...rows].sort(
+      (a, b) => (occupationScores(b)[soc_code] ?? 0) - (occupationScores(a)[soc_code] ?? 0) || a.code.localeCompare(b.code),
+    ),
+  }));
+}
+
+export function roleCount(counts: Record<string, number>, role: Role): number {
+  return Math.min(role.rows.length, counts[role.soc_code] ?? DEFAULT_ROLE_COUNT);
+}
+
+/** The courses shown for a role: its top `count` (graph box, panel group, sequence and skill gaps). */
+export function shownRows(counts: Record<string, number>, role: Role): Recommendation[] {
+  return role.rows.slice(0, roleCount(counts, role));
+}
+
+/** "For Software Developers: ITSC 3155 Software Engineering, ...". One line per role. */
+function roleLines(prefs: Pick<PlanPrefs, "careers">, result: RecommendResponse | null, perRole = 3): string[] {
+  return roleSets(result, prefs.careers)
+    .filter((role) => role.rows.length)
+    .map((role) => `- For ${role.title}: ${role.rows.slice(0, perRole).map((r) => `${r.code} ${r.title}`).join(", ")}.`);
+}
+
 export function recommendError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 422 && error.detail.includes("catalog"))
@@ -69,14 +130,15 @@ export function recommendError(error: unknown): string {
 
 /** First chat message in explain mode: built from /recommend, no model call. */
 export function recommendationSeed(prefs: PlanPrefs, audit: Audit, result: RecommendResponse | null): string {
-  const rows = (result?.recommendations ?? []).slice(0, 3);
-  if (!rows.length) return `Parsed ${prefs.filename}. ${auditSummary(audit)}`;
-  const picks = rows.map((r) => `${r.code} ${r.title}`).join(", ");
-  return (
-    `Parsed ${prefs.filename}. ${auditSummary(audit)} ` +
-    `For ${careerLabel(prefs)}, the closest matches among your remaining ` +
-    `courses are ${picks}. Ask why a course fits, or about any course code.`
-  );
+  const lines = roleLines(prefs, result);
+  if (!lines.length) return `Parsed ${prefs.filename}. ${auditSummary(audit)}`;
+  return [
+    `Parsed ${prefs.filename}. ${auditSummary(audit)} The closest matches among your remaining courses, by career:`,
+    "",
+    ...lines,
+    "",
+    "Ask why a course fits, or about any course code.",
+  ].join("\n");
 }
 
 /** Draft sent to /chat in chat mode for the first message. */
@@ -203,13 +265,15 @@ export function defaultConceptCourse(sections: ConceptSections): string | null {
  * audit summary, since nothing from the audit may be stored.
  */
 export function storableSeed(prefs: Pick<PlanPrefs, "careers">, result: RecommendResponse | null): string {
-  const rows = (result?.recommendations ?? []).slice(0, 3);
-  if (!rows.length) return `Search for ${careerLabel(prefs)}.`;
-  const picks = rows.map((r) => `${r.code} ${r.title}`).join(", ");
-  return (
-    `For ${careerLabel(prefs)}, the closest matches among your remaining courses are ${picks}. ` +
-    "Ask why a course fits, or about any course code."
-  );
+  const lines = roleLines(prefs, result);
+  if (!lines.length) return `Search for ${careerLabel(prefs)}.`;
+  return [
+    "The closest matches among your remaining courses, by career:",
+    "",
+    ...lines,
+    "",
+    "Ask why a course fits, or about any course code.",
+  ].join("\n");
 }
 
 /**

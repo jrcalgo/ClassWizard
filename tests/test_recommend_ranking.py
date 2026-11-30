@@ -173,3 +173,46 @@ def test_candidate_subset_does_not_change_blended_values():
     subset=recommend(ScoreConn(blended=True),{**AUDIT,'courses_not_taken':[{'course_codes':['ITSC 3160']}]},['career1','career2'])
     assert subset['scoring_method']=='spark_blended'
     assert subset['recommendations'][0]['score_by_occupation']==whole['recommendations'][0]['score_by_occupation']
+
+
+class _RankConn:
+    """Stand-in for psycopg on the cosine-similarity path (no Spark scores published)."""
+
+    ANSWERS = [
+        ("SELECT 1 FROM courses", [(1,)]),
+        ("FROM occupations", [("15-1252.00", "Software Developers"), ("15-2051.00", "Data Scientists")]),
+        ("SELECT code, title, credit_min", [
+            ("ITSC 3155", "Software Engineering", 3, 3, "3"),
+            ("ITSC 3160", "Databases", 3, 3, "3"),
+            ("ITIS 3135", "Web Apps", 3, 3, "3"),
+        ]),
+        ("string_agg", [("",)]),
+        ("FROM ingest_runs", []),
+        ("SELECT source_key FROM text_chunks", [("15-1252.00",), ("15-2051.00",)]),
+        ("SELECT c.source_key, o.source_key", [
+            ("ITSC 3155", "15-1252.00", 0.9), ("ITSC 3155", "15-2051.00", 0.2),
+            ("ITSC 3160", "15-1252.00", 0.5), ("ITSC 3160", "15-2051.00", 0.8),
+            ("ITIS 3135", "15-1252.00", 0.7), ("ITIS 3135", "15-2051.00", 0.6),
+        ]),
+        ("FROM course_links", []),
+    ]
+
+    def execute(self, sql, _params=None):
+        self.rows = next(rows for fragment, rows in self.ANSWERS if fragment in sql)
+        return self
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+def test_each_career_gets_its_own_ranked_list():
+    result = recommend(_RankConn(), AUDIT, ["15-1252.00", "15-2051.00"], limit=2)
+    assert result["roles"] == [
+        {"soc_code": "15-1252.00", "title": "Software Developers", "courses": ["ITSC 3155", "ITIS 3135"]},
+        {"soc_code": "15-2051.00", "title": "Data Scientists", "courses": ["ITSC 3160", "ITIS 3135"]},
+    ]
+    # recommendations is the union of the role lists, best overall (MAX) score first.
+    assert [r["code"] for r in result["recommendations"]] == ["ITSC 3155", "ITSC 3160", "ITIS 3135"]

@@ -15,7 +15,8 @@ import type {
   User,
 } from "./types";
 
-export const RECOMMEND_LIMIT = 10;
+/** Courses ranked per role (the server maximum), so a role's +/- can grow without another call. */
+export const RECOMMEND_LIMIT = 25;
 
 // ---- planning (anonymous-friendly, keyed by the Redis session id)
 

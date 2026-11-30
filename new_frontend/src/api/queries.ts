@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import * as endpoints from "./endpoints";
 import type { PlanPrefs } from "./types";
@@ -49,18 +49,39 @@ export function useConceptMap(code: string | null) {
   });
 }
 
+/** One /plan request: careers and the courses to plan for them. */
+export interface PlanGroupRequest {
+  socCodes: string[];
+  courseCodes: string[];
+}
+
 /**
- * Sequence and skill gaps for the plan on screen. Needs the audit in this
- * page's session: a reopened search waits until its PDF is uploaded again.
+ * Sequence and skill gaps per group (one per role, plus the combined plan).
+ * Needs the audit in this page's session: a reopened search waits until its
+ * PDF is uploaded again. Each group has its own key, so changing one role's
+ * course count refetches only that role.
  */
-export function usePlanDetails(sessionId: string | null, prefs: PlanPrefs | null, courseCodes: string[], enabled: boolean) {
-  const socCodes = (prefs?.careers ?? []).map((c) => c.soc_code);
-  return useQuery({
-    queryKey: keys.planDetails([sessionId, socCodes, courseCodes, prefs?.credits, prefs?.include_summer, prefs?.priority]),
-    queryFn: () => endpoints.postPlan(sessionId as string, socCodes, courseCodes, prefs as PlanPrefs),
-    enabled: enabled && Boolean(sessionId && prefs && socCodes.length && courseCodes.length),
-    staleTime: Infinity,
-    retry: 1,
+export function usePlanGroups(
+  sessionId: string | null,
+  prefs: PlanPrefs | null,
+  groups: PlanGroupRequest[],
+  enabled: boolean,
+) {
+  return useQueries({
+    queries: groups.map((group) => ({
+      queryKey: keys.planDetails([
+        sessionId,
+        group.socCodes,
+        group.courseCodes,
+        prefs?.credits,
+        prefs?.include_summer,
+        prefs?.priority,
+      ]),
+      queryFn: () => endpoints.postPlan(sessionId as string, group.socCodes, group.courseCodes, prefs as PlanPrefs),
+      enabled: enabled && Boolean(sessionId && prefs && group.socCodes.length && group.courseCodes.length),
+      staleTime: Infinity,
+      retry: 1,
+    })),
   });
 }
 

@@ -1,61 +1,238 @@
-import type { Recommendation, RecommendResponse } from "@/api/types";
-import { buildSkillGraph } from "@/features/graph/buildSkillGraph";
+import type { Audit, PlanCourse, PlanDetails, Recommendation, RecommendResponse } from "@/api/types";
+import {
+  boxId,
+  buildSkillGraph,
+  currentId,
+  neededId,
+  roleId,
+  type GraphNode,
+  type PlanStatus,
+  type RoleInput,
+} from "@/features/graph/buildSkillGraph";
+import { roleSets, shownRows } from "@/lib/plan";
 
 import { audit } from "./fixtures";
 
+const SWE = "15-1252.00";
+const DS = "15-2051.00";
 const careers = [
-  { soc_code: "15-1252.00", title: "Software Developers" },
-  { soc_code: "15-2051.00", title: "Data Scientists" },
+  { soc_code: SWE, title: "Software Developers" },
+  { soc_code: DS, title: "Data Scientists" },
 ];
 
-function rec(code: string, score: number, prereqs: string[] = []): Recommendation {
+function rec(code: string, swe: number, ds: number, prereqs: string[] = []): Recommendation {
   return {
     code,
-    title: code,
+    title: `Title ${code}`,
     credits: 3,
     requirement_blocks: [],
-    score,
-    score_by_occupation: { "15-1252.00": score, "15-2051.00": score / 2 },
+    score: Math.max(swe, ds),
+    score_by_occupation: { [SWE]: swe, [DS]: ds },
     prerequisites: prereqs.map((p) => ({ code: p, met: true })),
   };
 }
 
 const result = {
-  recommendations: [rec("ITSC 3155", 4, ["ITSC 2214"]), rec("ITSC 3160", 3), rec("ITSC 3688", 2)],
   occupations: careers,
   unmatched: [],
+  recommendations: [
+    rec("ITSC 3155", 4.5, 1, ["ITSC 2214"]),
+    rec("ITSC 4155", 4.2, 1.5, ["ITSC 2214", "ITSC 3155"]),
+    rec("ITSC 3160", 2, 4.8, ["ITSC 1212"]),
+    rec("STAT 3110", 1, 4.1),
+  ],
+  roles: [
+    { soc_code: SWE, title: "Software Developers", courses: ["ITSC 3155", "ITSC 4155", "ITSC 3160"] },
+    { soc_code: DS, title: "Data Scientists", courses: ["ITSC 3160", "STAT 3110", "ITSC 4155"] },
+  ],
 } as unknown as RecommendResponse;
 
-describe("buildSkillGraph", () => {
-  it("builds three columns from real data", () => {
-    const graph = buildSkillGraph(result, audit, careers, 2);
-    expect(graph.sample).toBe(false);
-    const byColumn = [0, 1, 2].map((c) => graph.nodes.filter((n) => n.column === c).map((n) => n.data.label));
-    expect(byColumn[1]).toEqual(["ITSC 3155", "ITSC 3160"]);
-    expect(byColumn[2]).toEqual(["Software Developers", "Data Scientists"]);
-    // Prerequisites are preferred in the current column.
-    expect(byColumn[0][0]).toBe("ITSC 2214");
-  });
+const taken: Audit = {
+  ...audit,
+  courses_completed: [{ code: "ITSC 1212", title: "CS I" }, { code: "ITSC 2214", title: "Data Structures" }],
+  courses_in_progress: [{ code: "ITSC 2175", title: "Logic" }],
+  courses_preregistered: [{ code: "MATH 1241", title: "Calculus I" }],
+};
 
-  it("draws prerequisite edges only where listed, and career edges for every needed course", () => {
-    const graph = buildSkillGraph(result, audit, careers, 3);
-    const prereq = graph.edges.filter((e) => e.kind === "prerequisite");
-    expect(prereq.map((e) => [e.source, e.target])).toEqual([["current:ITSC 2214", "needed:ITSC 3155"]]);
-    const career = graph.edges.filter((e) => e.kind === "career");
-    expect(career).toHaveLength(3 * careers.length);
-    const strongest = career.find((e) => e.id === "c:ITSC 3155->15-1252.00");
-    const weaker = career.find((e) => e.id === "c:ITSC 3155->15-2051.00");
-    expect(strongest?.weight).toBe(1);
-    expect(weaker?.weight).toBeCloseTo(0.5);
-  });
+const course = (code: string, after: string[] = [], satisfied_by: string[] = []): PlanCourse => ({
+  code,
+  title: `Title ${code}`,
+  credits: 3,
+  credit_label: "3",
+  after,
+  satisfied_by,
+});
 
-  it("falls back to labelled sample data without recommendations", () => {
-    const graph = buildSkillGraph(null, audit, careers);
-    expect(graph.sample).toBe(true);
-    expect(graph.nodes.filter((n) => n.column === 1).map((n) => n.data.label)).toEqual([
-      "ITSC 3160",
-      "STAT 2122",
-      "COMM 2100",
+/** SWE's sequence: 3155 + 3160 in Summer, 4155 (after 3155) in Fall. */
+const swePlan: PlanDetails = {
+  session_id: "s",
+  sequence: {
+    credit_limit: 12,
+    summer_limit: 9,
+    terms: [
+      { term: "Summer 2027", credits: 6, courses: [course("ITSC 3155", [], ["ITSC 2214"]), course("ITSC 3160", [], ["ITSC 1212"])] },
+      { term: "Fall 2027", credits: 3, courses: [course("ITSC 4155", ["ITSC 3155"], ["ITSC 2214", "ITSC 1212"])] },
+    ],
+    unscheduled: [],
+    not_in_catalog: [],
+    skipped: [],
+    checks: [],
+  },
+  skill_gaps: {
+    available: true,
+    gaps: [],
+    skills_considered: 20,
+    skills_covered: 4,
+    courses_counted: [],
+    courses_without_syllabus: [],
+  },
+};
+
+function inputs(statuses: Partial<Record<string, PlanStatus>> = {}, plans: Partial<Record<string, PlanDetails>> = {}, counts = {}): RoleInput[] {
+  return roleSets(result, careers).map((role) => ({
+    role,
+    shown: shownRows(counts, role),
+    plan: plans[role.soc_code],
+    status: statuses[role.soc_code] ?? (plans[role.soc_code] ? "ready" : "loading"),
+  }));
+}
+
+const ids = (nodes: GraphNode[]) => nodes.map((n) => n.id);
+const node = (nodes: GraphNode[], id: string) => nodes.find((n) => n.id === id);
+
+describe("roleSets", () => {
+  it("uses the server's per-role order", () => {
+    const roles = roleSets(result, careers);
+    expect(roles.map((r) => [r.title, r.rows.map((x) => x.code)])).toEqual([
+      ["Software Developers", ["ITSC 3155", "ITSC 4155", "ITSC 3160"]],
+      ["Data Scientists", ["ITSC 3160", "STAT 3110", "ITSC 4155"]],
     ]);
+  });
+
+  it("re-ranks by each career's score for searches saved before per-role ranking", () => {
+    const old = { ...result, roles: undefined } as RecommendResponse;
+    const [swe, ds] = roleSets(old, careers);
+    expect(swe.rows.map((r) => r.code)).toEqual(["ITSC 3155", "ITSC 4155", "ITSC 3160", "STAT 3110"]);
+    expect(ds.rows.map((r) => r.code)).toEqual(["ITSC 3160", "STAT 3110", "ITSC 4155", "ITSC 3155"]);
+  });
+
+  it("shows the top N per role", () => {
+    const [swe] = roleSets(result, careers);
+    expect(shownRows({ [SWE]: 2 }, swe).map((r) => r.code)).toEqual(["ITSC 3155", "ITSC 4155"]);
+    expect(shownRows({}, swe)).toHaveLength(3); // default 5, capped at what the role has
+  });
+});
+
+describe("buildSkillGraph", () => {
+  it("lists every taken course on the left and one collapsed node per role", () => {
+    const graph = buildSkillGraph(inputs(), taken, null);
+    expect(graph.sample).toBe(false);
+    const left = graph.nodes.filter((n) => n.position.x === 0);
+    expect(left.map((n) => [n.id, n.type === "course" && n.data.detail])).toEqual([
+      [currentId("ITSC 1212"), "Completed"],
+      [currentId("ITSC 2214"), "Completed"],
+      [currentId("ITSC 2175"), "In progress"],
+      [currentId("MATH 1241"), "Registered"],
+    ]);
+    expect(ids(graph.nodes)).toEqual(expect.arrayContaining([roleId(SWE), roleId(DS)]));
+    expect(graph.nodes.some((n) => n.type === "roleBox")).toBe(false);
+    expect(graph.edges).toEqual([]); // no links until a role is expanded
+  });
+
+  it("summarises a collapsed role from its plan", () => {
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, null);
+    const swe = node(graph.nodes, roleId(SWE));
+    expect(swe?.type === "role" && swe.data).toMatchObject({
+      courses: "3 recommended courses",
+      terms: "9 cr · 2 terms",
+      skills: "4 of 20 key skills covered",
+    });
+    const ds = node(graph.nodes, roleId(DS));
+    expect(ds?.type === "role" && ds.data.terms).toBe("…");
+  });
+
+  it("expands one role into a box with a term timeline from its sequence", () => {
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, SWE);
+    expect(node(graph.nodes, roleId(SWE))).toBeUndefined();
+    expect(node(graph.nodes, roleId(DS))?.type).toBe("role");
+    const box = node(graph.nodes, boxId(SWE));
+    expect(box?.type === "roleBox" && box.data.label).toBe("Software Developers");
+
+    const markers = graph.nodes.filter((n) => n.type === "term");
+    expect(markers.map((n) => n.type === "term" && n.data.label)).toEqual(["Summer 2027 · 6 cr", "Fall 2027 · 3 cr"]);
+    expect(markers.every((m) => m.parentId === boxId(SWE))).toBe(true);
+
+    const x = (code: string) => node(graph.nodes, neededId(SWE, code))?.position.x ?? -1;
+    expect(x("ITSC 3155")).toBe(x("ITSC 3160")); // same term
+    expect(x("ITSC 4155")).toBeGreaterThan(x("ITSC 3155")); // later term, to the right
+    expect(markers[1].position.x).toBe(x("ITSC 4155"));
+    // React Flow needs parents before children.
+    expect(graph.nodes.findIndex((n) => n.id === boxId(SWE))).toBeLessThan(
+      graph.nodes.findIndex((n) => n.parentId === boxId(SWE)),
+    );
+  });
+
+  it("draws parsed prerequisite lines: every satisfying taken course, and the planned course waited on", () => {
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, SWE);
+    const lines = graph.edges.map((e) => [e.kind, e.source, e.target]);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        ["prerequisite", currentId("ITSC 2214"), neededId(SWE, "ITSC 3155")],
+        ["prerequisite", currentId("ITSC 1212"), neededId(SWE, "ITSC 3160")],
+        ["prerequisite", currentId("ITSC 2214"), neededId(SWE, "ITSC 4155")],
+        ["prerequisite", currentId("ITSC 1212"), neededId(SWE, "ITSC 4155")],
+        ["inner", neededId(SWE, "ITSC 3155"), neededId(SWE, "ITSC 4155")],
+      ]),
+    );
+    expect(lines).toHaveLength(5);
+  });
+
+  it("puts shown courses the sequence did not place in a Not scheduled column", () => {
+    const partial = {
+      ...swePlan,
+      sequence: { ...swePlan.sequence, terms: swePlan.sequence.terms.slice(0, 1), unscheduled: ["ITSC 4155"] },
+    };
+    const graph = buildSkillGraph(inputs({}, { [SWE]: partial }), taken, SWE);
+    const markers = graph.nodes.filter((n) => n.type === "term").map((n) => n.type === "term" && n.data.label);
+    expect(markers).toEqual(["Summer 2027 · 6 cr", "Not scheduled"]);
+  });
+
+  it("falls back to catalog links in one ranked column while the sequence is not available", () => {
+    const graph = buildSkillGraph(inputs({ [SWE]: "needs-audit" }), taken, SWE);
+    const markers = graph.nodes.filter((n) => n.type === "term");
+    expect(markers.map((n) => n.type === "term" && [n.data.label, n.data.pending])).toEqual([
+      ["Upload your audit to plan terms", true],
+    ]);
+    const xs = new Set(graph.nodes.filter((n) => n.id.startsWith(`needed:${SWE}`)).map((n) => n.position.x));
+    expect(xs.size).toBe(1);
+    expect(graph.edges.map((e) => [e.kind, e.source, e.target])).toEqual(
+      expect.arrayContaining([
+        ["prerequisite-fallback", currentId("ITSC 2214"), neededId(SWE, "ITSC 3155")],
+        ["inner-fallback", neededId(SWE, "ITSC 3155"), neededId(SWE, "ITSC 4155")],
+        ["prerequisite-fallback", currentId("ITSC 1212"), neededId(SWE, "ITSC 3160")],
+      ]),
+    );
+  });
+
+  it("the course count trims the box", () => {
+    const graph = buildSkillGraph(inputs({ [SWE]: "loading" }, {}, { [SWE]: 1 }), taken, SWE);
+    expect(graph.nodes.filter((n) => n.id.startsWith(`needed:${SWE}`)).map((n) => n.id)).toEqual([neededId(SWE, "ITSC 3155")]);
+    const box = node(graph.nodes, boxId(SWE));
+    expect(box?.type === "roleBox" && [box.data.count, box.data.max]).toEqual([1, 3]);
+  });
+
+  it("stacks roles below an expanded box without overlap", () => {
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, SWE);
+    const box = node(graph.nodes, boxId(SWE))!;
+    const ds = node(graph.nodes, roleId(DS))!;
+    expect(ds.position.y).toBeGreaterThanOrEqual(box.position.y + box.height);
+  });
+
+  it("falls back to a labelled sample without recommendations", () => {
+    const empty = { ...result, recommendations: [], roles: [] } as unknown as RecommendResponse;
+    const roles = roleSets(empty, careers).map((role) => ({ role, shown: [], plan: undefined, status: "loading" as const }));
+    const graph = buildSkillGraph(roles, taken, null);
+    expect(graph.sample).toBe(true);
+    expect(graph.nodes.some((n) => n.type === "role" && n.data.sample)).toBe(true);
   });
 });
