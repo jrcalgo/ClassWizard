@@ -332,6 +332,18 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
     y += height + ROLE_GAP;
   }
 
+  // Centre the two columns on each other: the shorter one (usually the current
+  // courses) moves down by half the difference, whether roles are open or closed.
+  const rolesHeight = Math.max(0, y - ROLE_GAP);
+  const leftHeight = taken.length ? (taken.length - 1) * ROW_STEP + CARD_H : 0;
+  const shift = (rolesHeight - leftHeight) / 2;
+  for (const n of nodes) {
+    if (n.parentId) continue; // box children are placed relative to their box
+    const isLeft = n.id.startsWith("current:");
+    if (shift > 0 && isLeft) n.position = { ...n.position, y: n.position.y + shift };
+    if (shift < 0 && !isLeft) n.position = { ...n.position, y: n.position.y - shift };
+  }
+
   // Parents before children, as React Flow requires.
   nodes.sort((a, b) => Number(Boolean(a.parentId)) - Number(Boolean(b.parentId)));
   return { nodes, edges, sample: false };

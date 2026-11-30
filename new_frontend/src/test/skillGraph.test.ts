@@ -269,6 +269,29 @@ describe("buildSkillGraph", () => {
     expect(from2214).toEqual(expect.arrayContaining([neededId(SWE, "ITSC 4155"), neededId(DS, "ITSC 4155")]));
   });
 
+  it("centres the current courses against the roles column, open or closed", () => {
+    const centre = (nodes: GraphNode[]) => {
+      const top = Math.min(...nodes.map((n) => n.position.y));
+      const bottom = Math.max(...nodes.map((n) => n.position.y + n.height));
+      return (top + bottom) / 2;
+    };
+    for (const expanded of [[], [SWE], [SWE, DS]]) {
+      const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, expanded);
+      const left = graph.nodes.filter((n) => n.id.startsWith("current:"));
+      const right = graph.nodes.filter((n) => !n.parentId && !n.id.startsWith("current:"));
+      expect(centre(left)).toBeCloseTo(centre(right), 5);
+    }
+    // A left column taller than the roles moves the roles down instead.
+    const many: Audit = { ...taken, courses_completed: Array.from({ length: 8 }, (_, i) => ({ code: `ITSC 1${i}00` })) };
+    const linked = inputs().map((i) => ({
+      ...i,
+      shown: i.shown.map((r) => ({ ...r, prerequisites: many.courses_completed.map((c) => ({ code: c.code })) })),
+    }));
+    const tall = buildSkillGraph(linked, many, []);
+    expect(Math.min(...tall.nodes.filter((n) => n.id.startsWith("current:")).map((n) => n.position.y))).toBe(0);
+    expect(Math.min(...tall.nodes.filter((n) => n.id.startsWith("role:")).map((n) => n.position.y))).toBeGreaterThan(0);
+  });
+
   it("falls back to a labelled sample without recommendations", () => {
     const empty = { ...result, recommendations: [], roles: [] } as unknown as RecommendResponse;
     const roles = roleSets(empty, careers).map((role) => ({ role, shown: [], plan: undefined, status: "loading" as const }));
