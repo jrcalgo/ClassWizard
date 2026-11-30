@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from backend import concept_maps
 
 MAP_DIR = Path(__file__).resolve().parents[1] / "data" / "syllabCMap"
+if not MAP_DIR.exists():  # in Docker the data is mounted at /data
+    MAP_DIR = Path("/data/syllabCMap")
 
 
 @pytest.fixture

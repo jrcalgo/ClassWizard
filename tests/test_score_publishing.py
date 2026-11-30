@@ -193,11 +193,11 @@ worker.main()
         while not ready.exists() and process.poll() is None and time.monotonic()<deadline:
             time.sleep(.05)
         assert ready.exists()
-        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),request=None,user=None)
+        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),None,None)
         assert response['scoring_method']=='spark_hybrid'
         assert process.poll() is None
         assert process.wait(timeout=15)!=0
-        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),request=None,user=None)
+        response=main.post_recommend(main.RecommendRequest(session_id='test',soc_codes=['career'],limit=10),None,None)
         assert response['scoring_method']=='spark_hybrid'
     finally:
         if process.poll() is None:

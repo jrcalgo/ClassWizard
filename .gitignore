@@ -150,3 +150,5 @@ data/uncc-courses/syllabi/rejected_triples.csv
 
 # Parquet tables and Spark models written by spark_jobs
 data/lake/
+.env.bak
+ClassWizard/
