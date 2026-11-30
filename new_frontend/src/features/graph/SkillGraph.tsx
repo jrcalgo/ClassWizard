@@ -11,7 +11,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ChevronUp, GraduationCap, Map as MapIcon, Minus, Plus } from "lucide-react";
+import { ChevronUp, ChevronsDownUp, ChevronsUpDown, GraduationCap, Map as MapIcon, Minus, Plus } from "lucide-react";
 import { memo, useEffect, useMemo } from "react";
 
 import { useConceptMapCourses } from "@/api/queries";
@@ -90,7 +90,7 @@ const RoleNodeView = memo(function RoleNodeView({ data }: NodeProps<RoleNode>) {
 });
 
 const RoleBoxView = memo(function RoleBoxView({ data, width, height }: NodeProps<RoleBoxNode>) {
-  const setExpandedRole = usePlanStore((s) => s.setExpandedRole);
+  const setRoleExpanded = usePlanStore((s) => s.setRoleExpanded);
   const setRoleCount = usePlanStore((s) => s.setRoleCount);
   const { timeline } = data;
   return (
@@ -140,7 +140,7 @@ const RoleBoxView = memo(function RoleBoxView({ data, width, height }: NodeProps
             title="Collapse"
             onClick={(e) => {
               e.stopPropagation();
-              setExpandedRole(null);
+              setRoleExpanded(data.soc, false);
             }}
           >
             <ChevronUp />
@@ -193,8 +193,9 @@ function statusOf(query: { isPending: boolean; isError: boolean; data?: unknown 
 
 function GraphInner({ actions }: { actions?: React.ReactNode }) {
   const audit = usePlanStore((s) => s.audit);
-  const expanded = usePlanStore((s) => s.expandedRole);
-  const setExpandedRole = usePlanStore((s) => s.setExpandedRole);
+  const expanded = usePlanStore((s) => s.expandedRoles);
+  const setRoleExpanded = usePlanStore((s) => s.setRoleExpanded);
+  const setExpandedRoles = usePlanStore((s) => s.setExpandedRoles);
   const openConceptMap = usePlanStore((s) => s.openConceptMap);
   const resolved = useThemeStore((s) => s.resolved);
   const { data: mapCourses } = useConceptMapCourses();
@@ -248,12 +249,17 @@ function GraphInner({ actions }: { actions?: React.ReactNode }) {
     return { nodes: flowNodes, edges: flowEdges };
   }, [graph, available]);
 
-  // Refit when a role opens or closes, or its courses or terms change.
+  // Fit the graph to the screen while a new search settles (plans arriving reshape
+  // the boxes). Once the person opens or closes a role, changes a count, pans or
+  // zooms, the view stays where they put it until the next search.
+  const viewLocked = usePlanStore((s) => s.graphViewLocked);
+  const lockGraphView = usePlanStore((s) => s.lockGraphView);
   const layoutKey = graph.nodes.map((n) => `${n.id}@${n.position.x},${n.position.y}`).join("|");
   useEffect(() => {
+    if (viewLocked) return;
     const id = window.requestAnimationFrame(() => fitView({ padding: FIT_PADDING, duration: 250 }));
     return () => window.cancelAnimationFrame(id);
-  }, [layoutKey, fitView]);
+  }, [layoutKey, fitView, viewLocked]);
 
   return (
     <div className="relative h-full w-full">
@@ -268,10 +274,14 @@ function GraphInner({ actions }: { actions?: React.ReactNode }) {
         maxZoom={2}
         nodesConnectable={false}
         proOptions={{ hideAttribution: true }}
+        // `event` is null for programmatic moves (fitView); set for a person's pan or zoom.
+        onMoveStart={(event) => {
+          if (event) lockGraphView();
+        }}
         onNodeClick={(_, node) => {
           if (node.type === "role") {
             const data = node.data as RoleData;
-            if (!data.sample) setExpandedRole(data.soc);
+            if (!data.sample) setRoleExpanded(data.soc, true);
           } else if (node.type === "course") {
             const data = node.data as CourseNode["data"];
             if (data.hasMap) openConceptMap(mapKey(data.code));
@@ -302,9 +312,24 @@ function GraphInner({ actions }: { actions?: React.ReactNode }) {
             Prerequisite{unparsed ? " (unparsed catalog links in grey)" : ""}
           </span>
           {graph.sample && <span className="font-semibold text-gold">Sample data</span>}
-          {!graph.sample && !expanded && roles.length > 0 && <span>Click a role to see its courses</span>}
+          {!graph.sample && expanded.length < roles.length && <span>Click a role to see its courses</span>}
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+          {!graph.sample && roles.length > 1 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shadow-sm"
+              onClick={() =>
+                setExpandedRoles(expanded.length === roles.length ? [] : roles.map((r) => r.role.soc_code))
+              }
+            >
+              {expanded.length === roles.length ? <ChevronsDownUp /> : <ChevronsUpDown />}
+              {expanded.length === roles.length ? "Collapse all" : "Expand all"}
+            </Button>
+          )}
+          {actions}
+        </div>
       </div>
     </div>
   );

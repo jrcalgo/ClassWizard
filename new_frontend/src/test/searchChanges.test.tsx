@@ -219,7 +219,7 @@ describe("saved searches never carry the audit", () => {
       plan: undefined,
       status: "needs-audit" as const,
     }));
-    const graph = buildSkillGraph(roles, null, "15-1252.00");
+    const graph = buildSkillGraph(roles, null, ["15-1252.00"]);
     expect(graph.sample).toBe(false);
     expect(graph.nodes.filter((n) => n.id.startsWith("current:"))).toHaveLength(0);
     expect(graph.nodes.filter((n) => n.id.startsWith("needed:")).map((n) => n.type === "course" && n.data.label)).toEqual([

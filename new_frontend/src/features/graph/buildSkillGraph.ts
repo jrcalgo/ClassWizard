@@ -1,7 +1,7 @@
 // The skill graph: the current courses that lead to the most recommendations in
 // a column on the left, and one node per
-// chosen career ("role") beside them. One role at a time expands into a titled
-// box that lays its recommended courses out on a term-by-term timeline taken
+// chosen career ("role") beside them. Any number of roles expand into titled
+// boxes that lay their recommended courses out on a term-by-term timeline taken
 // from that role's sequence (POST /plan). Prerequisite lines run from current
 // courses into the box and between the box's courses, from the parsed
 // requirements; without a sequence they fall back to the catalog links.
@@ -203,7 +203,7 @@ function takenCourses(audit: Audit | null): { code: string; title?: string; stat
   return out;
 }
 
-export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expanded: string | null): SkillGraph {
+export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expanded: readonly string[]): SkillGraph {
   if (!roles.some((r) => r.role.rows.length)) return sampleGraph();
 
   // Left column: the taken courses that lead to the most recommended courses.
@@ -230,7 +230,7 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
   let y = 0;
   for (const input of roles) {
     const soc = input.role.soc_code;
-    if (soc !== expanded) {
+    if (!expanded.includes(soc)) {
       nodes.push({
         id: roleId(soc),
         type: "role",
@@ -301,7 +301,7 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
       });
     });
 
-    // Prerequisite lines for the open role only.
+    // Prerequisite lines for open roles only.
     const inBox = new Set(columns.flatMap((c) => c.codes));
     const add = (source: string, target: string, kind: GraphEdge["kind"]) => {
       const id = `${kind}:${source}->${target}`;

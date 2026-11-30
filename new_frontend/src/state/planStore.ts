@@ -35,10 +35,15 @@ interface PlanState {
 
   // Results
   plan: Plan | null;
-  /** The one role box open in the graph (soc code). */
-  expandedRole: string | null;
+  /** Role boxes open in the graph (soc codes); any number at once. */
+  expandedRoles: string[];
   /** Courses shown per role (soc code -> count); DEFAULT_ROLE_COUNT when absent. */
   roleCounts: Record<string, number>;
+  /**
+   * The person has arranged the graph (opened or closed a role, changed a count,
+   * panned or zoomed): stop fitting it to the screen until the next search.
+   */
+  graphViewLocked: boolean;
   messages: ChatMessage[];
   searching: boolean;
   replying: boolean;
@@ -58,7 +63,9 @@ interface PlanState {
   setFileRemoved: (value: boolean) => void;
   /** A new plan resets the graph view; `keepView` keeps it (same search, audit re-uploaded). */
   setPlan: (plan: Plan | null, options?: { keepView?: boolean }) => void;
-  setExpandedRole: (soc: string | null) => void;
+  setRoleExpanded: (soc: string, open: boolean) => void;
+  setExpandedRoles: (socs: string[]) => void;
+  lockGraphView: () => void;
   setRoleCount: (soc: string, count: number) => void;
   setMessages: (messages: ChatMessage[]) => void;
   appendMessage: (message: ChatMessage) => void;
@@ -86,8 +93,9 @@ export const usePlanStore = create<PlanState>((set) => ({
   filename: null,
 
   plan: null,
-  expandedRole: null,
+  expandedRoles: [],
   roleCounts: {},
+  graphViewLocked: false,
   messages: [],
   searching: false,
   replying: false,
@@ -123,10 +131,26 @@ export const usePlanStore = create<PlanState>((set) => ({
       if (options?.keepView) return { plan };
       const careers = plan?.prefs.careers ?? [];
       // A single role opens straight away; several start collapsed.
-      return { plan, roleCounts: {}, expandedRole: careers.length === 1 ? careers[0].soc_code : null };
+      return {
+        plan,
+        roleCounts: {},
+        graphViewLocked: false,
+        expandedRoles: careers.length === 1 ? [careers[0].soc_code] : [],
+      };
     }),
-  setExpandedRole: (expandedRole) => set({ expandedRole }),
-  setRoleCount: (soc, count) => set((s) => ({ roleCounts: { ...s.roleCounts, [soc]: Math.max(1, count) } })),
+  setRoleExpanded: (soc, open) =>
+    set((s) => ({
+      graphViewLocked: true,
+      expandedRoles: open
+        ? s.expandedRoles.includes(soc)
+          ? s.expandedRoles
+          : [...s.expandedRoles, soc]
+        : s.expandedRoles.filter((code) => code !== soc),
+    })),
+  setExpandedRoles: (expandedRoles) => set({ expandedRoles, graphViewLocked: true }),
+  lockGraphView: () => set({ graphViewLocked: true }),
+  setRoleCount: (soc, count) =>
+    set((s) => ({ graphViewLocked: true, roleCounts: { ...s.roleCounts, [soc]: Math.max(1, count) } })),
   setMessages: (messages) => set({ messages }),
   appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
   setSearching: (searching) => set({ searching }),
@@ -138,8 +162,9 @@ export const usePlanStore = create<PlanState>((set) => ({
       filename: null,
       fileRemoved: false,
       plan: null,
-      expandedRole: null,
+      expandedRoles: [],
       roleCounts: {},
+      graphViewLocked: false,
       messages: [],
       replying: false,
     }),

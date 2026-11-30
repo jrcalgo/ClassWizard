@@ -12,7 +12,7 @@ describe("career selection", () => {
     expect(Object.keys(usePlanStore.getState().selectedCareers)).toHaveLength(MAX_CAREERS - 1);
   });
 
-  it("a new plan auto-opens a single role, keeps several collapsed, and resets counts", () => {
+  it("a new plan auto-opens a single role, keeps several collapsed, and resets counts; several can be open", () => {
     const plan = (n: number) => ({
       prefs: {
         filename: "a.pdf",
@@ -27,17 +27,41 @@ describe("career selection", () => {
     });
     const store = usePlanStore.getState();
     store.setPlan(plan(1));
-    expect(usePlanStore.getState().expandedRole).toBe("r1");
+    expect(usePlanStore.getState().expandedRoles).toEqual(["r1"]);
     store.setRoleCount("r1", 3);
     store.setPlan(plan(1), { keepView: true }); // same search, audit re-uploaded
     expect(usePlanStore.getState().roleCounts).toEqual({ r1: 3 });
     store.setPlan(plan(2));
-    expect(usePlanStore.getState()).toMatchObject({ expandedRole: null, roleCounts: {} });
-    store.setExpandedRole("r2");
-    store.setExpandedRole("r1"); // one at a time
-    expect(usePlanStore.getState().expandedRole).toBe("r1");
+    expect(usePlanStore.getState()).toMatchObject({ expandedRoles: [], roleCounts: {} });
+    store.setRoleExpanded("r2", true);
+    store.setRoleExpanded("r1", true);
+    store.setRoleExpanded("r1", true); // no duplicates
+    expect(usePlanStore.getState().expandedRoles).toEqual(["r2", "r1"]);
+    store.setRoleExpanded("r2", false);
+    expect(usePlanStore.getState().expandedRoles).toEqual(["r1"]);
     store.setRoleCount("r1", 0);
     expect(usePlanStore.getState().roleCounts.r1).toBe(1);
+  });
+
+  it("locks the graph view once the person arranges it, until the next search", () => {
+    const plan = {
+      prefs: { filename: "a.pdf", careers: [{ soc_code: "r1", title: "One" }], credits: 15, include_summer: true, priority: "Finish sooner" as const },
+      recommendation: null,
+      recommendError: null,
+      searchId: null,
+    };
+    const store = usePlanStore.getState();
+    store.setPlan(plan);
+    expect(usePlanStore.getState().graphViewLocked).toBe(false); // auto-opening a single role does not lock
+    store.setRoleCount("r1", 2);
+    expect(usePlanStore.getState().graphViewLocked).toBe(true);
+    store.setPlan(plan, { keepView: true });
+    expect(usePlanStore.getState().graphViewLocked).toBe(true);
+    for (const act of [() => store.setRoleExpanded("r1", false), () => store.setExpandedRoles(["r1"]), () => store.lockGraphView()]) {
+      store.setPlan(plan);
+      act();
+      expect(usePlanStore.getState().graphViewLocked).toBe(true);
+    }
   });
 
   it("clearAudit drops everything that depended on the audit", () => {
