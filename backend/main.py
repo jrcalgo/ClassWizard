@@ -19,12 +19,12 @@ from ai.nlp.explanations.rag import (
     student_context,
 )
 from ai.nlp.explanations.retrieval import retrieve_evidence
-from ai.recommendations.planning import build_sequence, build_skill_gaps
+from ai.recommendations import degree_plan
+from ai.recommendations.planning import build_sequence
 from ai.recommendations.ranking import (
     MissingVectors,
     UnsupportedAudit,
     audit_level,
-    candidate_courses,
     catalog_for,
     catalog_loaded,
     recommend,
@@ -167,15 +167,18 @@ def _session_and_careers(session_id: str, soc_codes: list[str]):
     return token, soc_codes, audit
 
 
+_MAX_PLAN_COURSES = 80
+
+
 class PlanRequest(BaseModel):
     """Body of POST /plan."""
 
     session_id: str
     soc_codes: list[str]
-    # The recommended courses on screen, best match first. A reopened search
-    # keeps its saved list, so the client sends it; each code must still be
-    # needed by the uploaded audit.
-    course_codes: list[str] = Field(max_length=_MAX_LIMIT)
+    # The career's plan on screen (from /recommend, or as saved). A reopened
+    # search keeps its saved courses; ones the newer audit shows as taken, or
+    # that are not in the catalog, are left out and listed as skipped.
+    course_codes: list[str] = Field(max_length=_MAX_PLAN_COURSES)
     credits: int = 15
     include_summer: bool = True
     priority: str = "Finish sooner"
@@ -183,7 +186,7 @@ class PlanRequest(BaseModel):
 
 @app.post("/plan")
 def post_plan(body: PlanRequest):
-    """Term sequence and skill gaps for the recommended courses. Nothing is stored."""
+    """Why each course is in the plan, its term sequence and skill groups. Nothing is stored."""
     checked = _session_and_careers(body.session_id, body.soc_codes)
     if isinstance(checked, JSONResponse):
         return checked
@@ -192,29 +195,34 @@ def post_plan(body: PlanRequest):
         return JSONResponse({"detail": "credits must be 3 to 21"}, status_code=422)
     if body.priority not in ("Finish sooner", "Close skill gaps"):
         return JSONResponse({"detail": "unknown priority"}, status_code=422)
-    # A reopened search keeps its saved list; courses the newer audit no longer
-    # needs (taken since, or not in it) are left out and listed as skipped.
-    needed = candidate_courses(audit)
-    requested = list(dict.fromkeys(body.course_codes))
-    course_codes = [code for code in requested if code in needed]
-    skipped = [code for code in requested if code not in needed]
     catalog = catalog_for(audit)
     if catalog is None:
         return JSONResponse({"detail": "audit level is not recognised"}, status_code=422)
+    requested = list(dict.fromkeys(body.course_codes))
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             if not catalog_loaded(conn, catalog):
                 return JSONResponse({"detail": f"the {catalog} catalog is not loaded yet"}, status_code=422)
-            skill_gaps = build_skill_gaps(conn, audit, catalog, soc_codes, course_codes)
-            closes_gap = frozenset(gap["course"]["code"] for gap in skill_gaps["gaps"]
-                                   if gap["course"] and gap["course"]["source"] == "recommended")
+            inputs = degree_plan.load_inputs(conn, audit, catalog, soc_codes)
+            course_codes = [c for c in requested if c in inputs.courses and c not in inputs.taken]
+            skipped = [c for c in requested if c not in course_codes]
+            details = degree_plan.describe_plan(inputs, soc_codes, course_codes)
+            closes_gap = frozenset(p["code"] for p in details["picks"] if p["closes"])
             sequence = build_sequence(conn, audit, catalog, course_codes, body.credits,
                                       body.include_summer, body.priority, gap_courses=closes_gap)
     except psycopg.Error:
         return JSONResponse({"detail": "database unavailable"}, status_code=503)
     _renew_audit(token)
-    return {"session_id": token, "sequence": {**sequence, "skipped": skipped}, "skill_gaps": skill_gaps}
+    return {
+        "session_id": token,
+        "sequence": {**sequence, "skipped": skipped},
+        "picks": details["picks"],
+        "credits": details["credits"],
+        "unfilled": details["unfilled"],
+        "unreadable": details["unreadable"],
+        "skill_gaps": details["skill_gaps"],
+    }
 
 
 _MAX_QUESTION = 500

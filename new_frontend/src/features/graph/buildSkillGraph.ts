@@ -6,8 +6,8 @@
 // courses into the box and between the box's courses, from the parsed
 // requirements; without a sequence they fall back to the catalog links.
 // Pure: positions are computed here so the layout is testable.
-import type { Audit, PlanDetails, Recommendation } from "@/api/types";
-import { SAMPLE_CURRENT, SAMPLE_NEEDED, matchLabel, occupationScores, type Role } from "@/lib/plan";
+import type { Audit, PlanDetails, PlanPick, Recommendation } from "@/api/types";
+import { DEFAULT_TERMS, SAMPLE_CURRENT, SAMPLE_NEEDED, type Role } from "@/lib/plan";
 
 // ---- layout (px)
 
@@ -21,6 +21,7 @@ export const BOX_PAD = 16;
 export const BOX_HEADER = 48; // title and controls
 export const TIMELINE_H = 44; // the term markers' row
 export const COL_STEP = CARD_W + 48; // one timeline column
+export const BOX_MIN_W = 600; // title, Skill gaps, Semesters −/+ and collapse
 export const MAX_LEFT = 8; // current courses shown: the ones leading to the most recommendations
 export const FALLBACK_LEFT = 5; // shown when none of them leads to a recommendation
 
@@ -33,6 +34,8 @@ export interface RoleInput {
   shown: Recommendation[];
   plan: PlanDetails | undefined;
   status: PlanStatus;
+  /** Terms shown in the box before "+N more terms" (DEFAULT_TERMS when absent). */
+  terms?: number;
 }
 
 export interface CourseData extends Record<string, unknown> {
@@ -55,8 +58,9 @@ export interface RoleData extends Record<string, unknown> {
 export interface RoleBoxData extends Record<string, unknown> {
   soc: string;
   label: string;
-  count: number;
-  max: number;
+  /** Terms shown, and the plan's term count (0 until the sequence is in). */
+  terms: number;
+  termTotal: number;
   /** The timeline line, relative to the box: from the first to the last marker. */
   timeline: { y: number; x1: number; x2: number };
   sample?: boolean;
@@ -114,32 +118,56 @@ interface Column {
 }
 
 /** The box's timeline: one column per planned term, then anything not scheduled. */
+/**
+ * The box's timeline: the first `terms` planned terms, a "+N more terms" marker
+ * when the plan runs longer, and any course the sequence could not place.
+ */
 export function timelineColumns(input: RoleInput): Column[] {
   const shownCodes = input.shown.map((r) => r.code);
   if (input.status !== "ready" || !input.plan) {
     return [{ label: STATUS_COLUMN[input.status === "ready" ? "loading" : input.status], pending: true, codes: shownCodes }];
   }
-  const columns: Column[] = input.plan.sequence.terms.map((term) => ({
-    label: `${term.term} · ${term.credits} cr`,
-    codes: term.courses.map((c) => c.code).filter((code) => shownCodes.includes(code)),
-  }));
-  const placed = new Set(columns.flatMap((c) => c.codes));
+  const all = input.plan.sequence.terms
+    .map((term) => ({
+      label: `${term.term} · ${term.credits} cr`,
+      codes: term.courses.map((c) => c.code).filter((code) => shownCodes.includes(code)),
+    }))
+    .filter((c) => c.codes.length);
+  const limit = Math.max(1, input.terms ?? DEFAULT_TERMS);
+  const columns: Column[] = all.slice(0, limit);
+  const hidden = all.slice(limit);
+  if (hidden.length) {
+    columns.push({ label: `+${hidden.length} more term${hidden.length === 1 ? "" : "s"}`, pending: true, codes: [] });
+  }
+  const placed = new Set(all.flatMap((c) => c.codes));
   const rest = shownCodes.filter((code) => !placed.has(code));
   if (rest.length) columns.push({ label: "Not scheduled", codes: rest });
-  return columns.filter((c) => c.codes.length);
+  return columns;
+}
+
+/** Why a course is in the plan, for its card: "Major Elective · closes Programming, Writing". */
+export function pickReason(pick: PlanPick | undefined, credits: number | string | undefined): string {
+  const cr = credits != null ? `${credits} cr` : "";
+  if (!pick) return cr;
+  const closes = pick.closes.length ? ` · closes ${pick.closes.join(", ")}` : "";
+  if (pick.reason === "prerequisite") return `Prerequisite for ${pick.for ?? "a planned course"}${closes}`;
+  if (pick.reason === "free_elective") return `Free elective${closes}`;
+  return `${pick.rule ?? "Requirement"}${closes || ` · ${cr}`}`;
 }
 
 function roleSummary(input: RoleInput): Pick<RoleData, "courses" | "terms" | "skills"> {
   const n = input.shown.length;
-  const courses = `${n} recommended course${n === 1 ? "" : "s"}`;
+  const courses = `${n} course${n === 1 ? "" : "s"}`;
   if (input.status === "ready" && input.plan) {
     const { terms } = input.plan.sequence;
-    const credits = terms.reduce((sum, t) => sum + t.credits, 0);
+    const { planned, remaining } = input.plan.credits;
     const gaps = input.plan.skill_gaps;
     return {
-      courses,
-      terms: `${credits} cr · ${terms.length} term${terms.length === 1 ? "" : "s"}`,
-      skills: gaps.available ? `${gaps.skills_covered} of ${gaps.skills_considered} key skills covered` : "Skill coverage unavailable",
+      courses: `${courses} · ${planned} of ${remaining} cr remaining`,
+      terms: `${terms.length} term${terms.length === 1 ? "" : "s"}`,
+      skills: gaps.available
+        ? `Plan covers ${gaps.skills_covered} of ${gaps.skills_considered} key skills`
+        : "Skill coverage unavailable",
     };
   }
   const note = { loading: "…", error: "Plan unavailable", "needs-audit": "Upload your audit to plan", ready: "…" }[input.status];
@@ -252,13 +280,13 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
       id: box,
       type: "roleBox",
       position: { x: ROLE_X, y },
-      width: Math.max(width, CARD_W + 120 + BOX_PAD * 2),
+      width: Math.max(width, BOX_MIN_W), // room for the header controls
       height,
       data: {
         soc,
         label: input.role.title,
-        count: input.shown.length,
-        max: input.role.rows.length,
+        terms: Math.max(1, input.terms ?? DEFAULT_TERMS),
+        termTotal: input.plan?.sequence.terms.length ?? 0,
         timeline: {
           y: BOX_HEADER + 9,
           x1: BOX_PAD + 5,
@@ -268,7 +296,7 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
     });
 
     const rowByCode = new Map(input.shown.map((r) => [r.code, r]));
-    const top = input.shown.length ? (occupationScores(input.shown[0])[soc] ?? input.shown[0].score) : 0;
+    const picks = new Map((input.status === "ready" ? (input.plan?.picks ?? []) : []).map((p) => [p.code, p]));
     columns.forEach((column, col) => {
       const x = BOX_PAD + col * COL_STEP;
       nodes.push({
@@ -282,7 +310,6 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
       });
       column.codes.forEach((code, row) => {
         const rec = rowByCode.get(code);
-        const score = rec ? (occupationScores(rec)[soc] ?? rec.score) : 0;
         nodes.push({
           id: neededId(soc, code),
           type: "course",
@@ -295,7 +322,7 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
             code,
             label: code,
             subtitle: rec?.title,
-            detail: rec ? `${matchLabel(score, top)} · ${rec.credits} cr` : undefined,
+            detail: pickReason(picks.get(code), rec?.credits),
           },
         });
       });

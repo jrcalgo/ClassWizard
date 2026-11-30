@@ -87,6 +87,8 @@ export interface RecommendResponse {
   candidate_count?: number;
   /** Absent on searches saved before per-role ranking. */
   roles?: RoleSet[];
+  /** The joint plan for 2+ careers. */
+  combined?: { courses: string[] };
 }
 
 export interface Evidence {
@@ -155,7 +157,8 @@ export interface Sequence {
   checks: { code: string; needs: string[][] }[];
 }
 
-export interface SkillGap {
+/** One important career skill (O*NET importance 3+) and the courses that cover it. */
+export interface SkillEntry {
   skill: string;
   kind: "skill" | "knowledge";
   importance: number;
@@ -163,28 +166,63 @@ export interface SkillGap {
   careers: string[];
   target: "Basic" | "Intermediate" | "Advanced";
   courses_needed: number;
-  current: string;
+  /** Taken courses covering it. */
   covered_by: string[];
-  course: {
-    code: string;
-    title: string | null;
-    source: "recommended" | "still_needed" | "elective";
-    concept: string;
-  } | null;
+  /** Planned courses covering it. */
+  planned_by: string[];
+  current: string;
+}
+
+/** A degree-eligible course that would cover a missing skill. */
+export interface SkillSwap {
+  code: string;
+  title: string;
+  concept: string;
+  /** The planned course it would replace; null when it fits in the open credits. */
+  replaces: string | null;
+  rule: string;
 }
 
 export interface SkillGaps {
   available: boolean;
-  gaps: SkillGap[];
+  missing: (SkillEntry & { swap: SkillSwap | null })[];
+  covered_by_plan: SkillEntry[];
+  already_covered: SkillEntry[];
   skills_considered: number;
   skills_covered: number;
   courses_counted: string[];
   courses_without_syllabus: string[];
 }
 
+/** Why a course is in a career's plan. */
+export interface PlanPick {
+  code: string;
+  credits: number;
+  reason: "required" | "rule" | "prerequisite" | "free_elective";
+  /** The still-needed rule it fills (its DegreeWorks block). */
+  rule: string | null;
+  /** Skills it brings up to the career's level. */
+  closes: string[];
+  /** For a prerequisite: the planned course that needs it. */
+  for?: string;
+}
+
+export interface PlanRequirement {
+  block: string;
+  text: string;
+  still?: number;
+  unit?: "classes" | "credits";
+  reason?: string;
+}
+
 export interface PlanDetails {
   session_id: string;
   sequence: Sequence;
+  picks: PlanPick[];
+  credits: { remaining: number; planned: number; open: number };
+  /** Rules this plan does not meet, and rules that could not be read. */
+  unfilled: PlanRequirement[];
+  unreadable: PlanRequirement[];
   skill_gaps: SkillGaps;
 }
 

@@ -9,7 +9,7 @@ import {
   type PlanStatus,
   type RoleInput,
 } from "@/features/graph/buildSkillGraph";
-import { roleSets, shownRows } from "@/lib/plan";
+import { roleSets } from "@/lib/plan";
 
 import { audit } from "./fixtures";
 
@@ -78,9 +78,19 @@ const swePlan: PlanDetails = {
     skipped: [],
     checks: [],
   },
+  picks: [
+    { code: "ITSC 3155", credits: 3, reason: "required", rule: "Software Engineering", closes: [] },
+    { code: "ITSC 3160", credits: 3, reason: "rule", rule: "Databases", closes: ["Programming", "Writing"] },
+    { code: "ITSC 4155", credits: 3, reason: "free_elective", rule: null, closes: ["Systems Analysis"] },
+  ],
+  credits: { remaining: 56, planned: 9, open: 47 },
+  unfilled: [],
+  unreadable: [],
   skill_gaps: {
     available: true,
-    gaps: [],
+    missing: [],
+    covered_by_plan: [],
+    already_covered: [],
     skills_considered: 20,
     skills_covered: 4,
     courses_counted: [],
@@ -88,12 +98,17 @@ const swePlan: PlanDetails = {
   },
 };
 
-function inputs(statuses: Partial<Record<string, PlanStatus>> = {}, plans: Partial<Record<string, PlanDetails>> = {}, counts = {}): RoleInput[] {
+function inputs(
+  statuses: Partial<Record<string, PlanStatus>> = {},
+  plans: Partial<Record<string, PlanDetails>> = {},
+  terms: Partial<Record<string, number>> = {},
+): RoleInput[] {
   return roleSets(result, careers).map((role) => ({
     role,
-    shown: shownRows(counts, role),
+    shown: role.rows,
     plan: plans[role.soc_code],
     status: statuses[role.soc_code] ?? (plans[role.soc_code] ? "ready" : "loading"),
+    terms: terms[role.soc_code],
   }));
 }
 
@@ -114,12 +129,6 @@ describe("roleSets", () => {
     const [swe, ds] = roleSets(old, careers);
     expect(swe.rows.map((r) => r.code)).toEqual(["ITSC 3155", "ITSC 4155", "ITSC 3160", "STAT 3110"]);
     expect(ds.rows.map((r) => r.code)).toEqual(["ITSC 3160", "STAT 3110", "ITSC 4155", "ITSC 3155"]);
-  });
-
-  it("shows the top N per role", () => {
-    const [swe] = roleSets(result, careers);
-    expect(shownRows({ [SWE]: 2 }, swe).map((r) => r.code)).toEqual(["ITSC 3155", "ITSC 4155"]);
-    expect(shownRows({}, swe)).toHaveLength(3); // default 5, capped at what the role has
   });
 });
 
@@ -163,9 +172,9 @@ describe("buildSkillGraph", () => {
     const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, []);
     const swe = node(graph.nodes, roleId(SWE));
     expect(swe?.type === "role" && swe.data).toMatchObject({
-      courses: "3 recommended courses",
-      terms: "9 cr · 2 terms",
-      skills: "4 of 20 key skills covered",
+      courses: "3 courses · 9 of 56 cr remaining",
+      terms: "2 terms",
+      skills: "Plan covers 4 of 20 key skills",
     });
     const ds = node(graph.nodes, roleId(DS));
     expect(ds?.type === "role" && ds.data.terms).toBe("…");
@@ -234,11 +243,36 @@ describe("buildSkillGraph", () => {
     );
   });
 
-  it("the course count trims the box", () => {
-    const graph = buildSkillGraph(inputs({ [SWE]: "loading" }, {}, { [SWE]: 1 }), taken, [SWE]);
-    expect(graph.nodes.filter((n) => n.id.startsWith(`needed:${SWE}`)).map((n) => n.id)).toEqual([neededId(SWE, "ITSC 3155")]);
-    const box = node(graph.nodes, boxId(SWE));
-    expect(box?.type === "roleBox" && [box.data.count, box.data.max]).toEqual([1, 3]);
+  it("shows the first N terms and a marker for the rest", () => {
+    const one = buildSkillGraph(inputs({}, { [SWE]: swePlan }, { [SWE]: 1 }), taken, [SWE]);
+    const markers = one.nodes.filter((n) => n.type === "term").map((n) => n.type === "term" && [n.data.label, n.data.pending]);
+    expect(markers).toEqual([["Summer 2027 · 6 cr", undefined], ["+1 more term", true]]);
+    // Courses in hidden terms are not drawn, and neither are their lines.
+    expect(one.nodes.filter((n) => n.id.startsWith(`needed:${SWE}`)).map((n) => n.id)).toEqual([
+      neededId(SWE, "ITSC 3155"),
+      neededId(SWE, "ITSC 3160"),
+    ]);
+    expect(one.edges.some((e) => e.target === neededId(SWE, "ITSC 4155"))).toBe(false);
+    const box = node(one.nodes, boxId(SWE));
+    expect(box?.type === "roleBox" && [box.data.terms, box.data.termTotal]).toEqual([1, 2]);
+    // The default of 3 shows both terms, with no marker.
+    const all = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, [SWE]);
+    expect(all.nodes.filter((n) => n.type === "term")).toHaveLength(2);
+  });
+
+  it("labels each course with why it is in the plan", () => {
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, [SWE]);
+    const detail = (code: string) => {
+      const n = node(graph.nodes, neededId(SWE, code));
+      return n?.type === "course" ? n.data.detail : undefined;
+    };
+    expect(detail("ITSC 3155")).toBe("Software Engineering · 3 cr");
+    expect(detail("ITSC 3160")).toBe("Databases · closes Programming, Writing");
+    expect(detail("ITSC 4155")).toBe("Free elective · closes Systems Analysis");
+    // Before the plan is in: credits only.
+    const loading = buildSkillGraph(inputs({ [SWE]: "loading" }), taken, [SWE]);
+    const n = node(loading.nodes, neededId(SWE, "ITSC 3155"));
+    expect(n?.type === "course" && n.data.detail).toBe("3 cr");
   });
 
   it("stacks roles below an expanded box without overlap", () => {

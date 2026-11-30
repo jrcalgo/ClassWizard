@@ -3,19 +3,19 @@ import { useMemo } from "react";
 
 import { usePlanGroups } from "@/api/queries";
 import type { PlanDetails, Recommendation } from "@/api/types";
-import { roleSets, shownRows, type Role } from "@/lib/plan";
+import { roleSets, type Role } from "@/lib/plan";
 import { usePlanStore } from "@/state/planStore";
 
 export interface RolePlan {
   role: Role;
-  /** The role's shown courses: its top N by its own score. */
+  /** The role's degree plan, in selection order (required, choices, prerequisites, free electives). */
   shown: Recommendation[];
   query: UseQueryResult<PlanDetails>;
 }
 
 export interface RolePlans {
   roles: RolePlan[];
-  /** Every role's shown courses planned together; only with 2+ roles. */
+  /** The joint plan covering every role's gaps; only with 2+ roles. */
   combined: { courseCodes: string[]; query: UseQueryResult<PlanDetails> } | null;
   /** False on a reopened search until its PDF is uploaded again. */
   ready: boolean;
@@ -28,15 +28,15 @@ export interface RolePlans {
 export function useRolePlans(): RolePlans {
   const plan = usePlanStore((s) => s.plan);
   const sessionId = usePlanStore((s) => s.sessionId);
-  const counts = usePlanStore((s) => s.roleCounts);
-
   const sets = useMemo(
-    () => roleSets(plan?.recommendation ?? null, plan?.prefs.careers ?? []).map((role) => ({ role, shown: shownRows(counts, role) })),
-    [plan, counts],
+    () => roleSets(plan?.recommendation ?? null, plan?.prefs.careers ?? []).map((role) => ({ role, shown: role.rows })),
+    [plan],
   );
+  const joint = plan?.recommendation?.combined?.courses;
   const combinedCodes = useMemo(
-    () => [...new Set(sets.flatMap((s) => s.shown.map((r) => r.code)))],
-    [sets],
+    // Searches saved before joint plans: the union of the roles' plans.
+    () => joint ?? [...new Set(sets.flatMap((s) => s.shown.map((r) => r.code)))],
+    [joint, sets],
   );
   const groups = useMemo(() => {
     const perRole = sets.map((s) => ({ socCodes: [s.role.soc_code], courseCodes: s.shown.map((r) => r.code) }));

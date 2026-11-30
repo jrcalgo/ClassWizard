@@ -11,7 +11,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ChevronUp, ChevronsDownUp, ChevronsUpDown, GraduationCap, Map as MapIcon, Minus, Plus } from "lucide-react";
+import { ChevronUp, ChevronsDownUp, ChevronsUpDown, GraduationCap, Map as MapIcon, Minus, Plus, Target } from "lucide-react";
 import { memo, useEffect, useMemo } from "react";
 
 import { useConceptMapCourses } from "@/api/queries";
@@ -91,8 +91,11 @@ const RoleNodeView = memo(function RoleNodeView({ data }: NodeProps<RoleNode>) {
 
 const RoleBoxView = memo(function RoleBoxView({ data, width, height }: NodeProps<RoleBoxNode>) {
   const setRoleExpanded = usePlanStore((s) => s.setRoleExpanded);
-  const setRoleCount = usePlanStore((s) => s.setRoleCount);
+  const setTermCount = usePlanStore((s) => s.setTermCount);
+  const showSkillGaps = usePlanStore((s) => s.showSkillGaps);
   const { timeline } = data;
+  // Up to the plan's length; while the sequence loads, the count is just remembered.
+  const canShowMore = data.termTotal === 0 ? false : data.terms < data.termTotal;
   return (
     <div
       className="relative rounded-[14px] border-2 border-green/70 bg-green/[0.04]"
@@ -104,30 +107,44 @@ const RoleBoxView = memo(function RoleBoxView({ data, width, height }: NodeProps
         <GraduationCap className="h-4 w-4 shrink-0 text-green" />
         <span className="truncate text-sm font-bold">{data.label}</span>
         <div className="nodrag nopan ml-auto flex items-center gap-1 text-xs">
-          <span className="text-muted">Courses</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mr-2 h-7 px-2 text-xs"
+            aria-label={`Skill gaps for ${data.label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              showSkillGaps(data.soc);
+            }}
+          >
+            <Target /> Skill gaps
+          </Button>
+          <span className="text-muted">Semesters</span>
           <Button
             variant="ghost"
             size="icon"
             className="h-6 w-6"
-            aria-label={`Show fewer courses for ${data.label}`}
-            disabled={data.count <= 1}
+            aria-label={`Show fewer semesters for ${data.label}`}
+            disabled={data.terms <= 1}
             onClick={(e) => {
               e.stopPropagation();
-              setRoleCount(data.soc, data.count - 1);
+              setTermCount(data.soc, data.terms - 1);
             }}
           >
             <Minus />
           </Button>
-          <span className="w-5 text-center font-semibold tabular-nums">{data.count}</span>
+          <span className="w-5 text-center font-semibold tabular-nums">
+            {data.termTotal ? Math.min(data.terms, data.termTotal) : data.terms}
+          </span>
           <Button
             variant="ghost"
             size="icon"
             className="h-6 w-6"
-            aria-label={`Show more courses for ${data.label}`}
-            disabled={data.count >= data.max}
+            aria-label={`Show more semesters for ${data.label}`}
+            disabled={!canShowMore}
             onClick={(e) => {
               e.stopPropagation();
-              setRoleCount(data.soc, data.count + 1);
+              setTermCount(data.soc, data.terms + 1);
             }}
           >
             <Plus />
@@ -203,15 +220,26 @@ function GraphInner({ actions }: { actions?: React.ReactNode }) {
   const { fitView } = useReactFlow();
 
   const available = useMemo(() => new Set(mapCourses ?? []), [mapCourses]);
+  const termCounts = usePlanStore((s) => s.termCounts);
   const inputs: RoleInput[] = roles.map(({ role, shown, query }) => ({
     role,
     shown,
     plan: query.data,
     status: statusOf(query, ready && shown.length > 0),
+    terms: termCounts[role.soc_code],
   }));
   // Rebuild only when something the layout uses changes.
   const signature = JSON.stringify(
-    inputs.map((i) => [i.role.soc_code, i.shown.map((r) => r.code), i.status, i.plan?.sequence.terms, i.plan?.skill_gaps.skills_covered]),
+    inputs.map((i) => [
+      i.role.soc_code,
+      i.shown.map((r) => r.code),
+      i.status,
+      i.terms,
+      i.plan?.sequence.terms,
+      i.plan?.picks,
+      i.plan?.credits,
+      i.plan?.skill_gaps.skills_covered,
+    ]),
   );
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const graph = useMemo(() => buildSkillGraph(inputs, audit, expanded), [signature, audit, expanded]);

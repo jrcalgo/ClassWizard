@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
@@ -47,21 +47,41 @@ const details: PlanDetails = {
     skipped: [],
     checks: [{ code: "ITSC 4155", needs: [["ITIS 3300", "ITIS 3310"]] }],
   },
+  picks: [
+    { code: "ITSC 3155", credits: 3, reason: "required", rule: "Software Engineering", closes: ["Systems Analysis"] },
+    { code: "ITSC 4155", credits: 3, reason: "rule", rule: "Major Elective", closes: [] },
+    { code: "STAT 3110", credits: 3, reason: "free_elective", rule: null, closes: ["Mathematics"] },
+  ],
+  credits: { remaining: 56, planned: 9, open: 47 },
+  unfilled: [{ block: "Capstone", text: "1 Class in ITSC 4990", still: 1, unit: "classes", reason: "no eligible course in the catalog" }],
+  unreadable: [],
   skill_gaps: {
     available: true,
     skills_considered: 20,
     skills_covered: 4,
     courses_counted: ["ITSC 1212", "ITSC 2214"],
     courses_without_syllabus: ["MATH 1241"],
-    gaps: [
-      {
-        skill: "Systems Analysis", kind: "skill", importance: 3.6, level: 4.1, careers: ["Software Developers"],
-        target: "Intermediate", courses_needed: 2, current: "Introduced", covered_by: ["ITSC 2214"],
-        course: { code: "ITSC 3155", title: "Software Engineering", source: "recommended", concept: "requirements analysis" },
-      },
+    missing: [
       {
         skill: "Speaking", kind: "skill", importance: 3.5, level: 3.7, careers: ["Software Developers"],
-        target: "Intermediate", courses_needed: 2, current: "Not covered yet", covered_by: [], course: null,
+        target: "Intermediate", courses_needed: 2, current: "Introduced", covered_by: ["ITSC 2214"], planned_by: [],
+        swap: { code: "COMM 1101", title: "Public Speaking", concept: "speaking", replaces: "ITSC 4155", rule: "Major Elective" },
+      },
+      {
+        skill: "Negotiation", kind: "skill", importance: 3.1, level: 2.0, careers: ["Software Developers"],
+        target: "Basic", courses_needed: 1, current: "Not covered yet", covered_by: [], planned_by: [], swap: null,
+      },
+    ],
+    covered_by_plan: [
+      {
+        skill: "Systems Analysis", kind: "skill", importance: 3.6, level: 4.1, careers: ["Software Developers"],
+        target: "Intermediate", courses_needed: 2, current: "Practiced", covered_by: ["ITSC 2214"], planned_by: ["ITSC 3155"],
+      },
+    ],
+    already_covered: [
+      {
+        skill: "Programming", kind: "skill", importance: 4.2, level: 4.8, careers: ["Software Developers"],
+        target: "Advanced", courses_needed: 3, current: "Strong", covered_by: ["ITSC 1212", "ITSC 1213", "ITSC 2214"], planned_by: [],
       },
     ],
   },
@@ -85,7 +105,7 @@ function setPlan({ needsAudit = false, careers = [SWE, DS] } = {}) {
     searchId: null,
     needsAudit,
   });
-  usePlanStore.setState({ sessionId: needsAudit ? null : SESSION, audit: needsAudit ? null : audit });
+  usePlanStore.setState({ sessionId: needsAudit ? null : SESSION, audit: needsAudit ? null : audit, resultsTab: "recommended" });
 }
 
 const bodies = (spy: ReturnType<typeof vi.fn>) =>
@@ -123,28 +143,57 @@ describe("Results grouped by role", () => {
     expect(screen.getByText(/needs one of ITIS 3300, ITIS 3310/)).toBeInTheDocument();
   });
 
-  it("ranks Recommended separately per role", async () => {
-    setPlan();
+  it("groups each career's plan by why each course is in it", async () => {
+    setPlan({ careers: [SWE] });
     renderPanel(async () => json(details));
-    await userEvent.click(screen.getByRole("button", { name: /Data Scientists · 1 course/ }));
-    const group = await screen.findByRole("region", { name: /Data Scientists/ });
-    expect(within(group).getByText("STAT 3110")).toBeInTheDocument();
-    expect(within(group).queryByText("ITSC 4155")).not.toBeInTheDocument();
+    const group = await screen.findByRole("region", { name: /Software Developers/ });
+    await waitFor(() => expect(group).toHaveTextContent("56 cr remaining · 9 cr planned · 47 cr open"));
+    const required = within(group).getByRole("region", { name: "Required" });
+    expect(within(required).getByText("ITSC 3155")).toBeInTheDocument();
+    expect(required).toHaveTextContent("Software Engineering · Closes Systems Analysis");
+    const choices = within(group).getByRole("region", { name: "Requirement choices" });
+    expect(choices).toHaveTextContent("Major Elective · Closes no new skill gap");
+    const check = within(group).getByRole("region", { name: "Requirements to check" });
+    expect(check).toHaveTextContent("Capstone: 1 Class in ITSC 4990 (no eligible course in the catalog)");
   });
 
-  it("opens the only role by default and has no combined plan", async () => {
+  it("lists courses the plan left out instead of hiding them", async () => {
+    setPlan();
+    renderPanel(async () => json({ ...details, picks: details.picks.filter((p) => p.code !== "STAT 3110") }));
+    await userEvent.click(screen.getByRole("button", { name: /Data Scientists · 1 course/ }));
+    const group = await screen.findByRole("region", { name: /Data Scientists/ });
+    const left = await waitFor(() => within(group).getByRole("region", { name: "Left out of the plan" }));
+    expect(within(left).getByText("STAT 3110")).toBeInTheDocument();
+  });
+
+  it("shows missing, plan-covered and already-covered skills, with swaps, and the only role open", async () => {
     setPlan({ careers: [SWE] });
     const spy = renderPanel(async () => json(details));
     await userEvent.click(screen.getByRole("tab", { name: "Skill gaps" }));
-    expect(await screen.findByText("Systems Analysis")).toBeInTheDocument();
-    expect(screen.getByText("Introduced → Intermediate")).toBeInTheDocument();
-    const gap = screen.getByText("Systems Analysis").closest("li") as HTMLElement;
-    expect(within(gap).getByText("Recommended")).toBeInTheDocument();
-    expect(screen.getByText(/syllabus covers “requirements analysis”/)).toBeInTheDocument();
-    expect(screen.getByText("No catalog course matches this skill closely.")).toBeInTheDocument();
+    const missing = await screen.findByRole("region", { name: "Still missing" });
+    expect(missing).toHaveTextContent("Speaking");
+    expect(missing).toHaveTextContent("Take COMM 1101 Public Speaking instead of ITSC 4155 (Major Elective)");
+    expect(missing).toHaveTextContent("No course that fits your degree and remaining credits covers it.");
+    const byPlan = screen.getByRole("region", { name: "Covered by recommended courses" });
+    expect(byPlan).toHaveTextContent("Systems Analysis");
+    expect(byPlan).toHaveTextContent("By ITSC 3155 with your ITSC 2214");
+    const already = screen.getByRole("region", { name: "Already covered by your courses" });
+    expect(already).toHaveTextContent("By ITSC 1212, ITSC 1213, ITSC 2214");
     expect(screen.getByText(/MATH 1241 has no syllabus on file/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /All roles combined/ })).not.toBeInTheDocument();
     expect(bodies(spy)).toHaveLength(1);
+  });
+
+  it("opens the Skill gaps tab on a career when asked from its graph box", async () => {
+    setPlan();
+    renderPanel(async () => json(details));
+    act(() => usePlanStore.getState().showSkillGaps(DS.soc_code));
+    expect(screen.getByRole("tab", { name: "Skill gaps" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("button", { name: /Data Scientists · \d+ missing|Data Scientists · …/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /Software Developers/ })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("waits for the PDF on a reopened search and calls nothing", async () => {

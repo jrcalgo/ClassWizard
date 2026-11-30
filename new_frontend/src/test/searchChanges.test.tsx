@@ -13,7 +13,7 @@ import { AuditUpload, CareerMenu } from "@/features/search/SearchMenu";
 import { useRunSearch } from "@/features/search/useRunSearch";
 import { TopBar } from "@/layout/TopBar";
 import { filterGroups, groupCount } from "@/lib/careers";
-import { MAX_CAREERS, auditSummary, enrichFromAudit, roleSets, shownRows, storableSeed } from "@/lib/plan";
+import { MAX_CAREERS, auditSummary, enrichFromAudit, roleSets, storableSeed } from "@/lib/plan";
 import * as utils from "@/lib/utils";
 import { usePlanStore } from "@/state/planStore";
 
@@ -215,7 +215,7 @@ describe("saved searches never carry the audit", () => {
     const careers = [{ soc_code: "15-1252.00", title: "Software Developers" }];
     const roles = roleSets(result, careers).map((role) => ({
       role,
-      shown: shownRows({}, role),
+      shown: role.rows,
       plan: undefined,
       status: "needs-audit" as const,
     }));

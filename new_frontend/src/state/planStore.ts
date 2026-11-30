@@ -3,6 +3,8 @@ import { create } from "zustand";
 import type { Audit, ChatMessage, Occupation, PlanPrefs, Priority, RecommendResponse } from "@/api/types";
 import { MAX_CAREERS } from "@/lib/plan";
 
+export type ResultsTab = "recommended" | "sequence" | "gaps" | "audit";
+
 /** What the canvas shows after Search. Null until the first search. */
 export interface Plan {
   prefs: PlanPrefs;
@@ -37,8 +39,14 @@ interface PlanState {
   plan: Plan | null;
   /** Role boxes open in the graph (soc codes); any number at once. */
   expandedRoles: string[];
-  /** Courses shown per role (soc code -> count); DEFAULT_ROLE_COUNT when absent. */
-  roleCounts: Record<string, number>;
+  /** Terms shown in each role box (soc code -> count); DEFAULT_TERMS when absent. */
+  termCounts: Record<string, number>;
+  /** The results panel's tab. */
+  resultsTab: ResultsTab;
+  /** Open career groups in the Skill gaps tab. */
+  openGapGroups: string[];
+  /** A Skill gaps group to scroll into view (set by a role box's button). */
+  scrollToGap: string | null;
   /**
    * The person has arranged the graph (opened or closed a role, changed a count,
    * panned or zoomed): stop fitting it to the screen until the next search.
@@ -66,7 +74,12 @@ interface PlanState {
   setRoleExpanded: (soc: string, open: boolean) => void;
   setExpandedRoles: (socs: string[]) => void;
   lockGraphView: () => void;
-  setRoleCount: (soc: string, count: number) => void;
+  setTermCount: (soc: string, count: number) => void;
+  setResultsTab: (tab: ResultsTab) => void;
+  setOpenGapGroups: (socs: string[]) => void;
+  /** Open the results panel on a career's skill gaps. */
+  showSkillGaps: (soc: string) => void;
+  clearScrollToGap: () => void;
   setMessages: (messages: ChatMessage[]) => void;
   appendMessage: (message: ChatMessage) => void;
   setSearching: (value: boolean) => void;
@@ -94,7 +107,10 @@ export const usePlanStore = create<PlanState>((set) => ({
 
   plan: null,
   expandedRoles: [],
-  roleCounts: {},
+  termCounts: {},
+  resultsTab: "recommended",
+  openGapGroups: [],
+  scrollToGap: null,
   graphViewLocked: false,
   messages: [],
   searching: false,
@@ -131,12 +147,8 @@ export const usePlanStore = create<PlanState>((set) => ({
       if (options?.keepView) return { plan };
       const careers = plan?.prefs.careers ?? [];
       // A single role opens straight away; several start collapsed.
-      return {
-        plan,
-        roleCounts: {},
-        graphViewLocked: false,
-        expandedRoles: careers.length === 1 ? [careers[0].soc_code] : [],
-      };
+      const single = careers.length === 1 ? [careers[0].soc_code] : [];
+      return { plan, termCounts: {}, graphViewLocked: false, expandedRoles: single, openGapGroups: single };
     }),
   setRoleExpanded: (soc, open) =>
     set((s) => ({
@@ -149,8 +161,18 @@ export const usePlanStore = create<PlanState>((set) => ({
     })),
   setExpandedRoles: (expandedRoles) => set({ expandedRoles, graphViewLocked: true }),
   lockGraphView: () => set({ graphViewLocked: true }),
-  setRoleCount: (soc, count) =>
-    set((s) => ({ graphViewLocked: true, roleCounts: { ...s.roleCounts, [soc]: Math.max(1, count) } })),
+  setTermCount: (soc, count) =>
+    set((s) => ({ graphViewLocked: true, termCounts: { ...s.termCounts, [soc]: Math.max(1, count) } })),
+  setResultsTab: (resultsTab) => set({ resultsTab }),
+  setOpenGapGroups: (openGapGroups) => set({ openGapGroups }),
+  showSkillGaps: (soc) =>
+    set((s) => ({
+      resultsOpen: true,
+      resultsTab: "gaps",
+      openGapGroups: s.openGapGroups.includes(soc) ? s.openGapGroups : [...s.openGapGroups, soc],
+      scrollToGap: soc,
+    })),
+  clearScrollToGap: () => set({ scrollToGap: null }),
   setMessages: (messages) => set({ messages }),
   appendMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
   setSearching: (searching) => set({ searching }),
@@ -163,7 +185,9 @@ export const usePlanStore = create<PlanState>((set) => ({
       fileRemoved: false,
       plan: null,
       expandedRoles: [],
-      roleCounts: {},
+      termCounts: {},
+      openGapGroups: [],
+      scrollToGap: null,
       graphViewLocked: false,
       messages: [],
       replying: false,

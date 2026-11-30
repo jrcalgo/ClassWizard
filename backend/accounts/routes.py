@@ -693,6 +693,7 @@ def strip_audit_fields(result: dict) -> dict:
             {"soc_code": role.get("soc_code"), "title": role.get("title"), "courses": list(role.get("courses") or [])}
             for role in result.get("roles") or []
         ],
+        **({"combined": {"courses": list(result["combined"].get("courses") or [])}} if result.get("combined") else {}),
     }
 
 

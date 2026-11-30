@@ -67,7 +67,8 @@ export function bestOccupation(row: RecommendResponse["recommendations"][number]
 
 // ---- per-role recommendations
 
-export const DEFAULT_ROLE_COUNT = 5;
+/** Terms shown in a role box before "+N more terms". */
+export const DEFAULT_TERMS = 3;
 
 /** One chosen career with every recommended course ranked for it alone. */
 export interface Role {
@@ -101,20 +102,17 @@ export function roleSets(result: RecommendResponse | null, careers: Occupation[]
   }));
 }
 
-export function roleCount(counts: Record<string, number>, role: Role): number {
-  return Math.min(role.rows.length, counts[role.soc_code] ?? DEFAULT_ROLE_COUNT);
-}
-
-/** The courses shown for a role: its top `count` (graph box, panel group, sequence and skill gaps). */
-export function shownRows(counts: Record<string, number>, role: Role): Recommendation[] {
-  return role.rows.slice(0, roleCount(counts, role));
-}
-
 /** "For Software Developers: ITSC 3155 Software Engineering, ...". One line per role. */
 function roleLines(prefs: Pick<PlanPrefs, "careers">, result: RecommendResponse | null, perRole = 3): string[] {
   return roleSets(result, prefs.careers)
     .filter((role) => role.rows.length)
-    .map((role) => `- For ${role.title}: ${role.rows.slice(0, perRole).map((r) => `${r.code} ${r.title}`).join(", ")}.`);
+    .map((role) => {
+      const picks = role.rows.slice(0, perRole).map((r) => {
+        const rule = r.requirement_blocks?.[0];
+        return `${r.code} ${r.title}${rule ? ` (${rule})` : ""}`;
+      });
+      return `- For ${role.title}: ${picks.join(", ")}.`;
+    });
 }
 
 export function recommendError(error: unknown): string {
@@ -133,7 +131,7 @@ export function recommendationSeed(prefs: PlanPrefs, audit: Audit, result: Recom
   const lines = roleLines(prefs, result);
   if (!lines.length) return `Parsed ${prefs.filename}. ${auditSummary(audit)}`;
   return [
-    `Parsed ${prefs.filename}. ${auditSummary(audit)} The closest matches among your remaining courses, by career:`,
+    `Parsed ${prefs.filename}. ${auditSummary(audit)} Your degree plan for each career, filled with the courses that close the most skill gaps, starts with:`,
     "",
     ...lines,
     "",
@@ -268,7 +266,7 @@ export function storableSeed(prefs: Pick<PlanPrefs, "careers">, result: Recommen
   const lines = roleLines(prefs, result);
   if (!lines.length) return `Search for ${careerLabel(prefs)}.`;
   return [
-    "The closest matches among your remaining courses, by career:",
+    "Your degree plan for each career, filled with the courses that close the most skill gaps, starts with:",
     "",
     ...lines,
     "",

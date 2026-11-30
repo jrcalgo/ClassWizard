@@ -9,10 +9,8 @@ from datetime import date
 
 import pytest
 
-from ai.recommendations import planning
 from ai.recommendations.planning import (
     build_sequence,
-    build_skill_gaps,
     first_planned_term,
     level_needed,
     requirement_clauses,
@@ -182,68 +180,3 @@ def test_levels_map_to_course_counts():
     assert level_needed(2.9) == ("Basic", 1)
     assert level_needed(3.6) == ("Intermediate", 2)
     assert level_needed(5.2) == ("Advanced", 3)
-
-
-def gaps_conn(coverage, options, fit=(), syllabus=("ITSC 1212",)):
-    return FakeConn([
-        ("FROM occupations", [("15-1252.00", "Software Developers")]),
-        ("occupation_transferable_skills", [
-            ("15-1252.00", "Programming", "skill", 4.5, 5.0),        # Advanced: 3 courses
-            ("15-1252.00", "Writing", "skill", 3.5, 3.6),            # Intermediate: 2 courses
-            ("15-1252.00", "Mathematics", "knowledge", 3.2, 2.0),    # Basic: 1 course
-            ("15-1252.00", "Negotiation", "skill", 2.0, 2.0),        # not important enough
-        ]),
-        ("FROM course_career_scores", list(fit)),
-        ("SELECT DISTINCT course_code", [(code,) for code in syllabus]),
-        ("AND course_code = ANY", coverage),
-        ("GROUP BY career_term, course_code", options),
-        ("SELECT code, title FROM courses", [("ITSC 3155", "Software Engineering"), ("COMM 2101", "Speaking")]),
-    ])
-
-
-GAP_AUDIT = {
-    "level": "Undergraduate",
-    "courses_completed": [{"code": "ITSC 1212"}, {"code": "MATH 1241"}],
-    "courses_in_progress": [],
-    "courses_preregistered": [],
-    "courses_not_taken": [{"block": "Major", "course_codes": ["ITSC 3155", "ITSC 3160"]}],
-}
-
-
-@pytest.fixture(autouse=True)
-def published(monkeypatch):
-    monkeypatch.setattr(planning, "publication_current", lambda conn: True)
-
-
-def test_gaps_count_covering_courses_and_point_to_a_recommended_course():
-    conn = gaps_conn(
-        coverage=[("Programming", "ITSC 1212", 0.9, "program flow", 0.8),
-                  ("Mathematics", "ITSC 1212", 0.8, "math", 0.9)],
-        options=[("Programming", "ITSC 3155", 0.7, "software design", 0.75),
-                 ("Writing", "COMM 2101", 0.9, "writing", 0.9)],
-        fit=[("COMM 2101", 4.2)],
-    )
-    result = build_skill_gaps(conn, GAP_AUDIT, CATALOG, ["15-1252.00"], ["ITSC 3155"])
-    by_skill = {g["skill"]: g for g in result["gaps"]}
-    assert set(by_skill) == {"Programming", "Writing"}  # Mathematics is covered; Negotiation unimportant
-    assert result["skills_considered"] == 3 and result["skills_covered"] == 1
-    programming = by_skill["Programming"]
-    assert (programming["current"], programming["target"], programming["covered_by"]) == ("Introduced", "Advanced", ["ITSC 1212"])
-    assert programming["course"] == {"code": "ITSC 3155", "source": "recommended", "concept": "software design",
-                                     "title": "Software Engineering"}
-    assert by_skill["Writing"]["course"]["source"] == "elective"
-    assert result["courses_without_syllabus"] == ["MATH 1241"]
-    # Largest importance-weighted shortfall first: Writing has none of its 2, Programming 1 of 3.
-    assert [g["skill"] for g in result["gaps"]] == ["Writing", "Programming"]
-
-
-def test_weak_or_poorly_fitting_electives_are_not_suggested():
-    conn = gaps_conn(coverage=[], options=[("Writing", "COMM 2101", 0.9, "writing", 0.9)], fit=[("COMM 2101", 2.0)])
-    result = build_skill_gaps(conn, GAP_AUDIT, CATALOG, ["15-1252.00"], ["ITSC 3155"])
-    assert {g["skill"]: g["course"] for g in result["gaps"]}["Writing"] is None
-
-
-def test_gaps_unavailable_until_evidence_is_published(monkeypatch):
-    monkeypatch.setattr(planning, "publication_current", lambda conn: False)
-    result = build_skill_gaps(FakeConn([]), GAP_AUDIT, CATALOG, ["15-1252.00"], [])
-    assert result["available"] is False and result["gaps"] == []

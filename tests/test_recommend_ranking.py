@@ -134,7 +134,7 @@ class ScoreConn:
 
 
 def test_spark_ranks_without_vectors_and_keeps_audit_flags():
-    result = recommend(ScoreConn(vectors=False), AUDIT, ['career1', 'career2'])
+    result = recommend(ScoreConn(vectors=False), AUDIT, ['career1', 'career2'], planner=None)
     assert result['scoring_method'] == 'spark_hybrid'
     first, second = result['recommendations']
     assert first['code'] == 'ITSC 3155' and first['score'] == 5
@@ -147,14 +147,14 @@ def test_spark_ranks_without_vectors_and_keeps_audit_flags():
 
 @pytest.mark.parametrize('options', [{'stale': True}, {'incomplete': True}])
 def test_spark_falls_back_for_entire_request(options):
-    result = recommend(ScoreConn(**options), AUDIT, ['career1', 'career2'])
+    result = recommend(ScoreConn(**options), AUDIT, ['career1', 'career2'], planner=None)
     assert result['scoring_method'] == 'cosine_similarity'
     assert result['recommendations'][0]['code'] == 'ITSC 3160'
     assert all(r['score'] <= 1 for r in result['recommendations'])
 
 
 def test_blended_ranking_and_components():
-    result = recommend(ScoreConn(blended=True), AUDIT, ['career1','career2'])
+    result = recommend(ScoreConn(blended=True), AUDIT, ['career1','career2'], planner=None)
     assert result['scoring_method'] == 'spark_blended'
     first = result['recommendations'][0]
     assert first['code'] == 'ITSC 3160'
@@ -163,14 +163,14 @@ def test_blended_ranking_and_components():
 
 
 def test_invalid_blend_uses_hybrid_for_entire_request():
-    result = recommend(ScoreConn(blended=True, invalid=True), AUDIT, ['career1','career2'])
+    result = recommend(ScoreConn(blended=True, invalid=True), AUDIT, ['career1','career2'], planner=None)
     assert result['scoring_method'] == 'spark_hybrid'
     assert result['recommendations'][0]['score'] == 5
 
 
 def test_candidate_subset_does_not_change_blended_values():
-    whole=recommend(ScoreConn(blended=True),AUDIT,['career1','career2'])
-    subset=recommend(ScoreConn(blended=True),{**AUDIT,'courses_not_taken':[{'course_codes':['ITSC 3160']}]},['career1','career2'])
+    whole=recommend(ScoreConn(blended=True), AUDIT, ['career1','career2'], planner=None)
+    subset=recommend(ScoreConn(blended=True), {**AUDIT,'courses_not_taken':[{'course_codes':['ITSC 3160']}]}, ['career1','career2'], planner=None)
     assert subset['scoring_method']=='spark_blended'
     assert subset['recommendations'][0]['score_by_occupation']==whole['recommendations'][0]['score_by_occupation']
 
@@ -208,11 +208,25 @@ class _RankConn:
         return self.rows
 
 
-def test_each_career_gets_its_own_ranked_list():
-    result = recommend(_RankConn(), AUDIT, ["15-1252.00", "15-2051.00"], limit=2)
+def test_without_a_planner_each_career_ranks_the_named_courses():
+    result = recommend(_RankConn(), AUDIT, ["15-1252.00", "15-2051.00"], limit=2, planner=None)
     assert result["roles"] == [
         {"soc_code": "15-1252.00", "title": "Software Developers", "courses": ["ITSC 3155", "ITIS 3135"]},
         {"soc_code": "15-2051.00", "title": "Data Scientists", "courses": ["ITSC 3160", "ITIS 3135"]},
     ]
     # recommendations is the union of the role lists, best overall (MAX) score first.
+    assert [r["code"] for r in result["recommendations"]] == ["ITSC 3155", "ITSC 3160", "ITIS 3135"]
+
+
+def test_roles_are_the_planner_s_degree_plans_and_recommendations_their_union():
+    def planner(conn, audit, catalog, socs):
+        return {
+            "roles": {"15-1252.00": ["ITIS 3135", "ITSC 3155"], "15-2051.00": ["ITSC 3160"]},
+            "combined": ["ITSC 3160", "ITIS 3135"],
+            "rules": {"ITIS 3135": "Electives"},
+        }
+
+    result = recommend(_RankConn(), AUDIT, ["15-1252.00", "15-2051.00"], planner=planner)
+    assert [r["courses"] for r in result["roles"]] == [["ITIS 3135", "ITSC 3155"], ["ITSC 3160"]]
+    assert result["combined"] == {"courses": ["ITSC 3160", "ITIS 3135"]}
     assert [r["code"] for r in result["recommendations"]] == ["ITSC 3155", "ITSC 3160", "ITIS 3135"]

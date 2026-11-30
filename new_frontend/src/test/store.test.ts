@@ -28,19 +28,19 @@ describe("career selection", () => {
     const store = usePlanStore.getState();
     store.setPlan(plan(1));
     expect(usePlanStore.getState().expandedRoles).toEqual(["r1"]);
-    store.setRoleCount("r1", 3);
+    store.setTermCount("r1", 4);
     store.setPlan(plan(1), { keepView: true }); // same search, audit re-uploaded
-    expect(usePlanStore.getState().roleCounts).toEqual({ r1: 3 });
+    expect(usePlanStore.getState().termCounts).toEqual({ r1: 4 });
     store.setPlan(plan(2));
-    expect(usePlanStore.getState()).toMatchObject({ expandedRoles: [], roleCounts: {} });
+    expect(usePlanStore.getState()).toMatchObject({ expandedRoles: [], termCounts: {} });
     store.setRoleExpanded("r2", true);
     store.setRoleExpanded("r1", true);
     store.setRoleExpanded("r1", true); // no duplicates
     expect(usePlanStore.getState().expandedRoles).toEqual(["r2", "r1"]);
     store.setRoleExpanded("r2", false);
     expect(usePlanStore.getState().expandedRoles).toEqual(["r1"]);
-    store.setRoleCount("r1", 0);
-    expect(usePlanStore.getState().roleCounts.r1).toBe(1);
+    store.setTermCount("r1", 0);
+    expect(usePlanStore.getState().termCounts.r1).toBe(1);
   });
 
   it("locks the graph view once the person arranges it, until the next search", () => {
@@ -53,7 +53,7 @@ describe("career selection", () => {
     const store = usePlanStore.getState();
     store.setPlan(plan);
     expect(usePlanStore.getState().graphViewLocked).toBe(false); // auto-opening a single role does not lock
-    store.setRoleCount("r1", 2);
+    store.setTermCount("r1", 2);
     expect(usePlanStore.getState().graphViewLocked).toBe(true);
     store.setPlan(plan, { keepView: true });
     expect(usePlanStore.getState().graphViewLocked).toBe(true);
@@ -62,6 +62,19 @@ describe("career selection", () => {
       act();
       expect(usePlanStore.getState().graphViewLocked).toBe(true);
     }
+  });
+
+  it("the Skill gaps button opens the panel on that career's group", () => {
+    usePlanStore.setState({ resultsOpen: false, resultsTab: "recommended", openGapGroups: ["r2"], scrollToGap: null });
+    usePlanStore.getState().showSkillGaps("r1");
+    expect(usePlanStore.getState()).toMatchObject({
+      resultsOpen: true,
+      resultsTab: "gaps",
+      openGapGroups: ["r2", "r1"],
+      scrollToGap: "r1",
+    });
+    usePlanStore.getState().showSkillGaps("r1"); // no duplicate group
+    expect(usePlanStore.getState().openGapGroups).toEqual(["r2", "r1"]);
   });
 
   it("clearAudit drops everything that depended on the audit", () => {

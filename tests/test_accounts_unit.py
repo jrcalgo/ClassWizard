@@ -106,9 +106,11 @@ def test_strip_audit_fields_removes_everything_audit_derived():
             }
         ],
         "roles": [{"soc_code": "15-1252.00", "title": "Software Developers", "courses": ["ITSC 3155"]}],
+        "combined": {"courses": ["ITSC 3155"]},
     }
     saved = strip_audit_fields(result)
     assert saved["roles"] == result["roles"]  # per-career order of codes already saved
+    assert saved["combined"] == {"courses": ["ITSC 3155"]}
     text = repr(saved)
     assert "met" not in text.replace("method", "")
     assert "ITSC 4990" not in text and "Major Elective" not in text and "candidate_count" not in text

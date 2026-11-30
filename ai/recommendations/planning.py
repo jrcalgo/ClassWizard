@@ -12,14 +12,8 @@ Sequence
     catalog text decides whether one target is enough ("or") or all are.
 
 Skill gaps
-    The important O*NET skills and knowledge areas of the chosen careers
-    (importance 3+ of 5), against the courses the student has completed or is
-    taking. A course "covers" a skill when the published Spark evidence links
-    one of its syllabus concepts to that skill with the same confidence and
-    similarity floors the chat citations use. O*NET's level (0-7) decides how
-    many covering courses count as enough. Each gap points to the recommended
-    course with the strongest evidence for that skill, else another still-needed
-    course, else an elective from the catalog.
+    Built in degree_plan.py; this module keeps the shared pieces (career skill
+    query, O*NET level -> courses needed, coverage floors).
 """
 
 from __future__ import annotations
@@ -27,8 +21,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from ai.recommendations.ranking import candidate_courses, satisfied_codes, taken_codes
-from ai.recommendations.skill_evidence import MIN_CONFIDENCE, MIN_SIMILARITY, publication_current
+from ai.recommendations.ranking import taken_codes
+from ai.recommendations.skill_evidence import MIN_CONFIDENCE
 
 # ---- terms
 
@@ -244,16 +238,11 @@ def build_sequence(conn, audit: dict, catalog: str, course_codes: list[str], cre
 # ---- skill gaps
 
 MIN_IMPORTANCE = 3.0  # same floor as the Spark ratings
-MAX_GAPS = 10
 # A syllabus concept covers a skill at this match quality. Looser than the chat
 # citation floors (skill_evidence.MIN_SIMILARITY), which must be quotable, and
 # tighter than Spark's 0.55 term-link floor.
 COVER_MIN_CONFIDENCE = MIN_CONFIDENCE
 COVER_MIN_SIMILARITY = 0.65
-# An elective is only suggested when it is a strong, quotable match (the chat
-# citation floor) and rates in the top 30% of the catalog for a chosen career.
-ELECTIVE_MIN_SIMILARITY = MIN_SIMILARITY
-ELECTIVE_MIN_RATING = 3.5
 
 
 def level_needed(level: float | None) -> tuple[str, int]:
@@ -283,133 +272,3 @@ _TERMS_SQL = """
     WHERE soc_code = ANY(%s)
     GROUP BY soc_code, element_name, kind
 """
-
-_COVERAGE_SQL = """
-    SELECT career_term, course_code, max(confidence * similarity) AS strength,
-           (array_agg(concept ORDER BY confidence * similarity DESC))[1] AS concept,
-           max(similarity) AS similarity
-    FROM course_career_match_evidence
-    WHERE catalog_name = %s AND soc_code = ANY(%s) AND kind IN ('skill', 'knowledge')
-      AND career_term = ANY(%s) AND confidence >= %s AND similarity >= %s
-      {courses}
-    GROUP BY career_term, course_code
-"""
-
-
-def _empty_gaps(available: bool) -> dict:
-    return {"available": available, "gaps": [], "skills_considered": 0, "skills_covered": 0,
-            "courses_counted": [], "courses_without_syllabus": []}
-
-
-def build_skill_gaps(conn, audit: dict, catalog: str, soc_codes: list[str], course_codes: list[str]) -> dict:
-    """Important career skills the audit's courses do not yet cover enough."""
-    if not publication_current(conn):
-        return _empty_gaps(False)
-
-    titles = dict(conn.execute("SELECT soc_code, title FROM occupations WHERE soc_code = ANY(%s)",
-                               (soc_codes,)).fetchall())
-    skills: dict[str, dict] = {}
-    for soc, name, kind, importance, level in conn.execute(_TERMS_SQL, (soc_codes,)).fetchall():
-        if importance is None or float(importance) < MIN_IMPORTANCE:
-            continue
-        entry = skills.setdefault(name, {"skill": name, "kind": kind, "importance": 0.0,
-                                         "level": None, "careers": []})
-        entry["importance"] = max(entry["importance"], float(importance))
-        if level is not None:
-            entry["level"] = max(entry["level"] or 0.0, float(level))
-        if titles.get(soc, soc) not in entry["careers"]:
-            entry["careers"].append(titles.get(soc, soc))
-    names = sorted(skills)
-    if not names:
-        return _empty_gaps(True)
-
-    done = sorted(satisfied_codes(audit))
-    floors = (COVER_MIN_CONFIDENCE, COVER_MIN_SIMILARITY)
-    covered: dict[str, list[dict]] = {}
-    with_syllabus: set[str] = set()
-    if done:
-        for term, code, strength, concept, _ in conn.execute(
-            _COVERAGE_SQL.format(courses="AND course_code = ANY(%s)"),
-            (catalog, soc_codes, names, *floors, done),
-        ).fetchall():
-            covered.setdefault(term, []).append({"code": code, "concept": concept, "strength": float(strength)})
-        # Only courses with syllabus concepts have evidence rows; the others cannot count.
-        with_syllabus = {row[0] for row in conn.execute(
-            """SELECT DISTINCT course_code FROM course_career_match_evidence
-               WHERE catalog_name = %s AND course_code = ANY(%s)""",
-            (catalog, done)).fetchall()}
-
-    # Where each gap can be closed: a recommended course first, then another
-    # still-needed course, then the catalog course that best fits the careers.
-    still_needed = [c for c in candidate_courses(audit) if c not in course_codes]
-    taken = taken_codes(audit)
-    options: dict[str, dict[str, tuple[float, str]]] = {}
-    for term, code, strength, concept, similarity in conn.execute(
-        _COVERAGE_SQL.format(courses=""), (catalog, soc_codes, names, *floors)
-    ).fetchall():
-        if code not in taken:
-            options.setdefault(term, {})[code] = (float(strength), concept, float(similarity))
-    rank = {code: i for i, code in enumerate(course_codes)}
-
-    gaps, covered_count = [], 0
-    for name in names:
-        entry = skills[name]
-        target, needed = level_needed(entry["level"])
-        courses = sorted(covered.get(name, []), key=lambda c: -c["strength"])
-        have = len(courses)
-        if have >= needed:
-            covered_count += 1
-            continue
-        weight = (entry["importance"] - 1) / 4
-        gaps.append({
-            **entry,
-            "importance": round(entry["importance"], 2),
-            "level": None if entry["level"] is None else round(entry["level"], 2),
-            "target": target,
-            "courses_needed": needed,
-            "current": coverage_label(have),
-            "covered_by": [c["code"] for c in courses],
-            "course": None,
-            "_order": (-weight * (needed - have) / needed, -entry["importance"], name),
-        })
-    gaps.sort(key=lambda g: g.pop("_order"))
-    gaps = gaps[:MAX_GAPS]
-
-    electives = {code for gap in gaps for code, (_, _, sim) in options.get(gap["skill"], {}).items()
-                 if code not in rank and code not in still_needed and sim >= ELECTIVE_MIN_SIMILARITY}
-    fit = dict(conn.execute(
-        """SELECT course_code, max(hybrid_rating) FROM course_career_scores
-           WHERE catalog_name = %s AND soc_code = ANY(%s) AND course_code = ANY(%s)
-           GROUP BY course_code""",
-        (catalog, soc_codes, sorted(electives)),
-    ).fetchall()) if electives else {}
-    for gap in gaps:
-        found = options.get(gap["skill"], {})
-        for source, pool in (("recommended", course_codes), ("still_needed", still_needed)):
-            hits = [c for c in pool if c in found]
-            if hits:
-                best = max(hits, key=lambda c: (found[c][0], -rank.get(c, 0)))
-                gap["course"] = {"code": best, "source": source, "concept": found[best][1]}
-                break
-        else:
-            pool = [c for c in found if c in electives and (fit.get(c) or 0) >= ELECTIVE_MIN_RATING]
-            if pool:
-                # Best fit to the careers among courses that teach the skill.
-                best = max(pool, key=lambda c: (fit.get(c) or 0, found[c][0], c))
-                gap["course"] = {"code": best, "source": "elective", "concept": found[best][1]}
-
-    codes = sorted({g["course"]["code"] for g in gaps if g["course"]})
-    course_titles = dict(conn.execute(
-        "SELECT code, title FROM courses WHERE catalog_name = %s AND code = ANY(%s)", (catalog, codes)
-    ).fetchall()) if codes else {}
-    for gap in gaps:
-        if gap["course"]:
-            gap["course"]["title"] = course_titles.get(gap["course"]["code"])
-    return {
-        "available": True,
-        "gaps": gaps,
-        "skills_considered": len(names),
-        "skills_covered": covered_count,
-        "courses_counted": sorted(with_syllabus),
-        "courses_without_syllabus": [c for c in done if c not in with_syllabus],
-    }
