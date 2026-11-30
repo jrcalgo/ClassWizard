@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import * as endpoints from "./endpoints";
+import type { PlanPrefs } from "./types";
 
 export const keys = {
   config: ["config"] as const,
@@ -10,6 +11,7 @@ export const keys = {
   conceptMap: (code: string) => ["concept-maps", code] as const,
   searches: ["me", "searches"] as const,
   activity: ["me", "activity"] as const,
+  planDetails: (parts: unknown[]) => ["plan-details", ...parts] as const,
 };
 
 export function useConfig() {
@@ -44,6 +46,21 @@ export function useConceptMap(code: string | null) {
     queryFn: () => endpoints.getConceptMap(code as string),
     enabled: Boolean(code),
     staleTime: Infinity,
+  });
+}
+
+/**
+ * Sequence and skill gaps for the plan on screen. Needs the audit in this
+ * page's session: a reopened search waits until its PDF is uploaded again.
+ */
+export function usePlanDetails(sessionId: string | null, prefs: PlanPrefs | null, courseCodes: string[], enabled: boolean) {
+  const socCodes = (prefs?.careers ?? []).map((c) => c.soc_code);
+  return useQuery({
+    queryKey: keys.planDetails([sessionId, socCodes, courseCodes, prefs?.credits, prefs?.include_summer, prefs?.priority]),
+    queryFn: () => endpoints.postPlan(sessionId as string, socCodes, courseCodes, prefs as PlanPrefs),
+    enabled: enabled && Boolean(sessionId && prefs && socCodes.length && courseCodes.length),
+    staleTime: Infinity,
+    retry: 1,
   });
 }
 

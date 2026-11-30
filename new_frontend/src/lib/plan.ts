@@ -81,21 +81,16 @@ export function recommendationSeed(prefs: PlanPrefs, audit: Audit, result: Recom
 
 /** Draft sent to /chat in chat mode for the first message. */
 export function chatSeedPrompt(prefs: PlanPrefs, audit: Audit): string {
-  const summer = prefs.include_summer
-    ? "Summer 2027 stays in the sequence as a lighter term."
-    : "Summer 2027 is listed as an optional lighter term.";
+  const summer = prefs.include_summer ? "Summer terms are included as lighter terms." : "Summer terms are left out.";
   const priority =
     prefs.priority === "Finish sooner"
-      ? "finishing sooner, with the smaller terms first"
-      : "closing skill gaps first: SQL, statistics, then communication";
+      ? "finishing sooner: courses that unlock others come first"
+      : "closing skill gaps: courses that cover the careers' missing skills come first";
   const seed =
     `Parsed ${prefs.filename}. ${auditSummary(audit)} ` +
-    `For ${careerLabel(prefs)}, the sample plan favors ` +
-    `${priority}. You set a cap of ${prefs.credits} credits per term; the ` +
-    `cards below are a fixed sample, not a schedule rebuilt to that cap. ` +
-    `${summer} Fall 2026 starts with ITSC 3160 and STAT 2122. Spring 2027 ` +
-    "adds ITSC 3146 and COMM 2100. Summer 2027 is ITSC 3688. Fall 2027 " +
-    "finishes with ITSC 4850 and STAT 3110.";
+    `For ${careerLabel(prefs)}, the plan favors ${priority}. ` +
+    `You set a cap of ${prefs.credits} credits per term. ${summer} ` +
+    "The Sequence and Skill gaps tabs show the term plan and the skills still to build.";
   return "Write the first recommendation from this parsed-audit draft. Do not copy the draft verbatim.\n\n" + seed;
 }
 
@@ -152,38 +147,7 @@ export function uploadErrorMessage(error: unknown): string {
   return "The audit could not be saved.";
 }
 
-// ---- sample data (labelled as samples in the UI, exactly as before)
-
-export const TERMS: { term: string; courses: [string, string, number][] }[] = [
-  {
-    term: "Fall 2026",
-    courses: [
-      ["ITSC 3160", "Database Design and Implementation", 3],
-      ["STAT 2122", "Introduction to Statistics II", 3],
-    ],
-  },
-  {
-    term: "Spring 2027",
-    courses: [
-      ["ITSC 3146", "Intro to Operating Systems and Networking", 3],
-      ["COMM 2100", "Introduction to Communication Theory", 3],
-    ],
-  },
-  { term: "Summer 2027", courses: [["ITSC 3688", "Computers and Their Impact on Society", 3]] },
-  {
-    term: "Fall 2027",
-    courses: [
-      ["ITSC 4850", "Senior Project", 3],
-      ["STAT 3110", "Applied Regression", 3],
-    ],
-  },
-];
-
-export const SKILL_GAPS = [
-  { skill: "SQL", current: "Intro", target: "Proficient", course: "ITSC 3160" },
-  { skill: "Statistics", current: "Introductory", target: "Intermediate", course: "STAT 2122" },
-  { skill: "Communication", current: "Developing", target: "Proficient", course: "COMM 2100" },
-];
+// ---- sample data for the skill graph when no audit is loaded
 
 export const SAMPLE_CURRENT = ["ITSC 1212", "STAT 1220", "WRDS 1103"];
 export const SAMPLE_NEEDED = ["ITSC 3160", "STAT 2122", "COMM 2100"];

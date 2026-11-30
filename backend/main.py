@@ -19,7 +19,16 @@ from ai.nlp.explanations.rag import (
     student_context,
 )
 from ai.nlp.explanations.retrieval import retrieve_evidence
-from ai.recommendations.ranking import MissingVectors, UnsupportedAudit, audit_level, recommend
+from ai.recommendations.planning import build_sequence, build_skill_gaps
+from ai.recommendations.ranking import (
+    MissingVectors,
+    UnsupportedAudit,
+    audit_level,
+    candidate_courses,
+    catalog_for,
+    catalog_loaded,
+    recommend,
+)
 from backend import concept_maps
 from backend.careers import build_groups, degree_careers, known_soc_codes
 from backend.accounts.csrf import OriginCheckMiddleware
@@ -156,6 +165,56 @@ def _session_and_careers(session_id: str, soc_codes: list[str]):
     if audit is None:
         return JSONResponse({"detail": "audit not found"}, status_code=404)
     return token, soc_codes, audit
+
+
+class PlanRequest(BaseModel):
+    """Body of POST /plan."""
+
+    session_id: str
+    soc_codes: list[str]
+    # The recommended courses on screen, best match first. A reopened search
+    # keeps its saved list, so the client sends it; each code must still be
+    # needed by the uploaded audit.
+    course_codes: list[str] = Field(max_length=_MAX_LIMIT)
+    credits: int = 15
+    include_summer: bool = True
+    priority: str = "Finish sooner"
+
+
+@app.post("/plan")
+def post_plan(body: PlanRequest):
+    """Term sequence and skill gaps for the recommended courses. Nothing is stored."""
+    checked = _session_and_careers(body.session_id, body.soc_codes)
+    if isinstance(checked, JSONResponse):
+        return checked
+    token, soc_codes, audit = checked
+    if not 3 <= body.credits <= 21:
+        return JSONResponse({"detail": "credits must be 3 to 21"}, status_code=422)
+    if body.priority not in ("Finish sooner", "Close skill gaps"):
+        return JSONResponse({"detail": "unknown priority"}, status_code=422)
+    # A reopened search keeps its saved list; courses the newer audit no longer
+    # needs (taken since, or not in it) are left out and listed as skipped.
+    needed = candidate_courses(audit)
+    requested = list(dict.fromkeys(body.course_codes))
+    course_codes = [code for code in requested if code in needed]
+    skipped = [code for code in requested if code not in needed]
+    catalog = catalog_for(audit)
+    if catalog is None:
+        return JSONResponse({"detail": "audit level is not recognised"}, status_code=422)
+    try:
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            if not catalog_loaded(conn, catalog):
+                return JSONResponse({"detail": f"the {catalog} catalog is not loaded yet"}, status_code=422)
+            skill_gaps = build_skill_gaps(conn, audit, catalog, soc_codes, course_codes)
+            closes_gap = frozenset(gap["course"]["code"] for gap in skill_gaps["gaps"]
+                                   if gap["course"] and gap["course"]["source"] == "recommended")
+            sequence = build_sequence(conn, audit, catalog, course_codes, body.credits,
+                                      body.include_summer, body.priority, gap_courses=closes_gap)
+    except psycopg.Error:
+        return JSONResponse({"detail": "database unavailable"}, status_code=503)
+    _renew_audit(token)
+    return {"session_id": token, "sequence": {**sequence, "skipped": skipped}, "skill_gaps": skill_gaps}
 
 
 _MAX_QUESTION = 500

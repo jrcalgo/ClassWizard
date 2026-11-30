@@ -7,6 +7,7 @@ import type {
   ConceptMap,
   ExplainResponse,
   OccupationsResponse,
+  PlanDetails,
   PlanPrefs,
   RecommendResponse,
   RestoreResponse,
@@ -38,6 +39,20 @@ export function discardAudit(sessionId: string) {
 export function postRecommend(sessionId: string, socCodes: string[], prefs: PlanPrefs) {
   return api<RecommendResponse>("/recommend", {
     json: { session_id: sessionId, soc_codes: socCodes, limit: RECOMMEND_LIMIT, prefs },
+    timeoutMs: 30_000,
+  });
+}
+
+export function postPlan(sessionId: string, socCodes: string[], courseCodes: string[], prefs: PlanPrefs) {
+  return api<PlanDetails>("/plan", {
+    json: {
+      session_id: sessionId,
+      soc_codes: socCodes,
+      course_codes: courseCodes,
+      credits: prefs.credits,
+      include_summer: prefs.include_summer,
+      priority: prefs.priority,
+    },
     timeoutMs: 30_000,
   });
 }

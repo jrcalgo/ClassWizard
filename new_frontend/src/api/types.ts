@@ -116,6 +116,67 @@ export interface PlanPrefs {
   priority: Priority;
 }
 
+/** POST /plan: built per request from the audit in this page's session; never saved. */
+export interface PlanCourse {
+  code: string;
+  title: string;
+  credits: number;
+  credit_label: string | null;
+  /** Planned courses this one waits for. */
+  after: string[];
+}
+
+export interface PlanTerm {
+  term: string;
+  credits: number;
+  courses: PlanCourse[];
+}
+
+export interface Sequence {
+  credit_limit: number;
+  summer_limit: number | null;
+  terms: PlanTerm[];
+  unscheduled: string[];
+  not_in_catalog: string[];
+  /** Courses the newer audit no longer needs (reopened searches). */
+  skipped: string[];
+  /** Requirements neither done nor planned: one course from each list. */
+  checks: { code: string; needs: string[][] }[];
+}
+
+export interface SkillGap {
+  skill: string;
+  kind: "skill" | "knowledge";
+  importance: number;
+  level: number | null;
+  careers: string[];
+  target: "Basic" | "Intermediate" | "Advanced";
+  courses_needed: number;
+  current: string;
+  covered_by: string[];
+  course: {
+    code: string;
+    title: string | null;
+    source: "recommended" | "still_needed" | "elective";
+    concept: string;
+  } | null;
+}
+
+export interface SkillGaps {
+  available: boolean;
+  gaps: SkillGap[];
+  skills_considered: number;
+  skills_covered: number;
+  courses_counted: string[];
+  courses_without_syllabus: string[];
+}
+
+export interface PlanDetails {
+  session_id: string;
+  sequence: Sequence;
+  skill_gaps: SkillGaps;
+}
+
 export interface AppConfig {
   chat_mode: "explain" | "chat";
   accounts_enabled: boolean;

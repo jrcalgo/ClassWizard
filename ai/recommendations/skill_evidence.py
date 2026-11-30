@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS course_career_match_evidence (
 );
 CREATE INDEX IF NOT EXISTS course_career_match_lookup
   ON course_career_match_evidence (catalog_name, course_code, soc_code, contribution DESC);
+-- Skill gaps: every course's evidence for a career's skills.
+CREATE INDEX IF NOT EXISTS course_career_match_term
+  ON course_career_match_evidence (catalog_name, soc_code, career_term);
 CREATE TABLE IF NOT EXISTS course_career_match_publication (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   evidence_version text NOT NULL, score_release text NOT NULL,
