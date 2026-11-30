@@ -124,19 +124,39 @@ describe("roleSets", () => {
 });
 
 describe("buildSkillGraph", () => {
-  it("lists every taken course on the left and one collapsed node per role", () => {
+  it("puts the taken courses that lead to the most recommendations on the left, and one node per role", () => {
     const graph = buildSkillGraph(inputs(), taken, null);
     expect(graph.sample).toBe(false);
     const left = graph.nodes.filter((n) => n.position.x === 0);
+    // Catalog links (no sequence yet): ITSC 2214 leads to 3155 and 4155, ITSC 1212 to 3160.
+    // ITSC 2175 and MATH 1241 lead nowhere, so they are left out.
     expect(left.map((n) => [n.id, n.type === "course" && n.data.detail])).toEqual([
-      [currentId("ITSC 1212"), "Completed"],
-      [currentId("ITSC 2214"), "Completed"],
-      [currentId("ITSC 2175"), "In progress"],
-      [currentId("MATH 1241"), "Registered"],
+      [currentId("ITSC 2214"), "Completed · prerequisite for 2"],
+      [currentId("ITSC 1212"), "Completed · prerequisite for 1"],
     ]);
     expect(ids(graph.nodes)).toEqual(expect.arrayContaining([roleId(SWE), roleId(DS)]));
     expect(graph.nodes.some((n) => n.type === "roleBox")).toBe(false);
     expect(graph.edges).toEqual([]); // no links until a role is expanded
+  });
+
+  it("counts parsed requirements across every role, so the column stays put when roles change", () => {
+    // SWE's sequence: ITSC 1212 meets 3160 and 4155, ITSC 2214 meets 3155 and 4155.
+    const graph = buildSkillGraph(inputs({}, { [SWE]: swePlan }), taken, DS);
+    const left = graph.nodes.filter((n) => n.position.x === 0).map((n) => n.id);
+    expect(left).toEqual([currentId("ITSC 1212"), currentId("ITSC 2214")]);
+  });
+
+  it("shows a few taken courses when none leads to a recommendation, and caps the column", () => {
+    const none = inputs().map((i) => ({ ...i, shown: i.shown.map((r) => ({ ...r, prerequisites: [] })) }));
+    const fallback = buildSkillGraph(none, taken, null).nodes.filter((n) => n.position.x === 0);
+    expect(fallback.map((n) => n.type === "course" && n.data.detail)).toEqual(["Completed", "Completed", "In progress", "Registered"]);
+
+    const many: Audit = { ...taken, courses_completed: Array.from({ length: 12 }, (_, i) => ({ code: `ITSC 1${i}00` })) };
+    const linked = inputs().map((i) => ({
+      ...i,
+      shown: i.shown.map((r) => ({ ...r, prerequisites: many.courses_completed.map((c) => ({ code: c.code })) })),
+    }));
+    expect(buildSkillGraph(linked, many, null).nodes.filter((n) => n.position.x === 0)).toHaveLength(8);
   });
 
   it("summarises a collapsed role from its plan", () => {

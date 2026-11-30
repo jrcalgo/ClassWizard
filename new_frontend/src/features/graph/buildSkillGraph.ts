@@ -1,4 +1,5 @@
-// The skill graph: current courses in a column on the left, and one node per
+// The skill graph: the current courses that lead to the most recommendations in
+// a column on the left, and one node per
 // chosen career ("role") beside them. One role at a time expands into a titled
 // box that lays its recommended courses out on a term-by-term timeline taken
 // from that role's sequence (POST /plan). Prerequisite lines run from current
@@ -20,6 +21,8 @@ export const BOX_PAD = 16;
 export const BOX_HEADER = 48; // title and controls
 export const TIMELINE_H = 44; // the term markers' row
 export const COL_STEP = CARD_W + 48; // one timeline column
+export const MAX_LEFT = 8; // current courses shown: the ones leading to the most recommendations
+export const FALLBACK_LEFT = 5; // shown when none of them leads to a recommendation
 
 // ---- graph model
 
@@ -143,6 +146,47 @@ function roleSummary(input: RoleInput): Pick<RoleData, "courses" | "terms" | "sk
   return { courses, terms: note, skills: input.status === "loading" ? "…" : "" };
 }
 
+/**
+ * For each recommended course across every role, the taken courses it requires:
+ * the parsed requirements when that role's sequence is in, else the catalog links.
+ */
+function prerequisiteLinks(roles: RoleInput[]): Map<string, Set<string>> {
+  const leads = new Map<string, Set<string>>(); // taken code -> recommended codes it leads to
+  const link = (taken: string, target: string) => {
+    if (!leads.has(taken)) leads.set(taken, new Set());
+    leads.get(taken)!.add(target);
+  };
+  for (const input of roles) {
+    const shown = new Set(input.shown.map((r) => r.code));
+    if (input.status === "ready" && input.plan) {
+      for (const course of input.plan.sequence.terms.flatMap((t) => t.courses)) {
+        if (shown.has(course.code)) for (const code of course.satisfied_by ?? []) link(code, course.code);
+      }
+    } else {
+      for (const rec of input.shown) for (const { code } of rec.prerequisites ?? []) link(code, rec.code);
+    }
+  }
+  return leads;
+}
+
+/**
+ * The left column: taken courses ordered by how many recommended courses (across
+ * all roles) they lead to, most first, at most MAX_LEFT. Courses that lead
+ * nowhere are left out; if none leads anywhere, the first FALLBACK_LEFT are shown.
+ */
+export function leftColumn(roles: RoleInput[], audit: Audit | null) {
+  const taken = takenCourses(audit);
+  const leads = prerequisiteLinks(roles);
+  const count = (code: string) => leads.get(code)?.size ?? 0;
+  const linked = taken
+    .map((course, order) => ({ ...course, leads: count(course.code), order }))
+    .filter((c) => c.leads > 0)
+    .sort((a, b) => b.leads - a.leads || a.order - b.order)
+    .slice(0, MAX_LEFT);
+  if (linked.length) return linked;
+  return taken.slice(0, FALLBACK_LEFT).map((course, order) => ({ ...course, leads: 0, order }));
+}
+
 function takenCourses(audit: Audit | null): { code: string; title?: string; status: string }[] {
   const out: { code: string; title?: string; status: string }[] = [];
   const seen = new Set<string>();
@@ -162,8 +206,8 @@ function takenCourses(audit: Audit | null): { code: string; title?: string; stat
 export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expanded: string | null): SkillGraph {
   if (!roles.some((r) => r.role.rows.length)) return sampleGraph();
 
-  // Left column: every completed, in-progress and registered course.
-  const taken = takenCourses(audit);
+  // Left column: the taken courses that lead to the most recommended courses.
+  const taken = leftColumn(roles, audit);
   const left = new Set(taken.map((c) => c.code));
   const nodes: GraphNode[] = taken.map((course, i) => ({
     id: currentId(course.code),
@@ -171,7 +215,15 @@ export function buildSkillGraph(roles: RoleInput[], audit: Audit | null, expande
     position: { x: 0, y: i * ROW_STEP },
     width: CARD_W,
     height: CARD_H,
-    data: { kind: "current", code: course.code, label: course.code, subtitle: course.title, detail: course.status },
+    data: {
+      kind: "current",
+      code: course.code,
+      label: course.code,
+      subtitle: course.title,
+      detail: course.leads
+        ? `${course.status} · prerequisite for ${course.leads}`
+        : course.status,
+    },
   }));
   const edges: GraphEdge[] = [];
 
