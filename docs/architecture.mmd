@@ -1,0 +1,58 @@
+flowchart LR
+    subgraph DATA["Shared Data Pipeline"]
+        direction TB
+        A["<b>SOURCES</b><br>Catalog • Syllabi • O*NET"]
+        B["<b>INGESTION</b><br>Clean • Fingerprint • Embed"]
+        C[("<b>STORAGE</b><br>PostgreSQL + pgvector<br>Parquet Lake")]
+        D["<b>SPARK</b><br>Bronze → Silver → Gold<br>Degree-level careers"]
+        A --> B --> C --> D
+    end
+
+    subgraph SCORES["Independent Publication"]
+        direction TB
+        H["<b>HYBRID + EVIDENCE</b><br>Publish without waiting for ALS"]
+        W["<b>ALS WORKER</b><br>Rating snapshot • Retries<br>Retrain only when needed"]
+        S[("<b>PUBLISHED SCORES</b><br>70% Hybrid + 30% Normalized ALS")]
+        H -->|"Snapshot"| W
+        H --> S
+        W -->|"Compatible predictions"| S
+    end
+
+    subgraph APP["Student Application"]
+        direction TB
+        U["<b>REACT + FASTAPI</b><br>nginx • Upload audit • Choose careers<br>Skill graph • Concept maps"]
+        Q[("<b>REDIS SESSION</b><br>Parsed audit • PII removed")]
+        R["<b>RECOMMEND + PLAN</b><br>Blended → Hybrid → Cosine<br>Per-career degree plans • Skill gaps"]
+        E["<b>EXPLAIN</b><br>SQL + vector retrieval<br>Local Ollama • Checked citations"]
+        K[("<b>ACCOUNTS (optional)</b><br>Separate encrypted Postgres<br>Searches • Chat • No audits")]
+        U --> Q --> R --> E
+        E -->|"Cited answers"| U
+        U -.-> K
+    end
+
+    DATA -->|"Gold ratings"| SCORES
+    SCORES -->|"Scores + hybrid skill evidence"| APP
+    DATA -->|"Course and syllabus evidence"| APP
+
+    G["<b>LOCAL DOCKER COMPOSE</b><br>PostgreSQL • Accounts DB • Redis • Mailpit<br>Backend workers • nginx frontend • Ollama"]
+    G -.-> DATA
+    G -.-> SCORES
+    G -.-> APP
+
+    classDef source fill:#e8f0fe,stroke:#4285d4,color:#174ea6
+    classDef storage fill:#e5f4e8,stroke:#39965a,color:#175b30
+    classDef processing fill:#f0e8ff,stroke:#8960c5,color:#512b86
+    classDef ai fill:#ffe8ed,stroke:#d45b79,color:#8c2440
+    classDef application fill:#e4f5f5,stroke:#399a9a,color:#155e5e
+    classDef deployment fill:#eeeeee,stroke:#777777,color:#333333
+
+    class A source
+    class C,S,Q,K storage
+    class B,D,H,W processing
+    class R,E ai
+    class U application
+    class G deployment
+
+    style DATA fill:#005035,stroke:#005035,color:#FFFFFF
+    style SCORES fill:#005035,stroke:#005035,color:#FFFFFF
+    style APP fill:#005035,stroke:#005035,color:#FFFFFF
