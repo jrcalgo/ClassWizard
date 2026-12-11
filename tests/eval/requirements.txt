@@ -1,0 +1,17 @@
+# run_without_docker.py on Python 3.13 (the versions the saved results were made with)
+pixeltable-pgserver==0.7.2
+fakeredis==2.41.0
+redis==8.2.0
+litellm==1.108.2
+pdfplumber==0.11.11
+cryptography==51.0.1
+fastapi==0.124.4
+pandas==3.0.5
+pyarrow==26.0.0
+psycopg[binary]==3.3.6
+sentence-transformers==6.2.0
+torch==2.15.0
+uvicorn
+python-multipart
+httpx
+certifi

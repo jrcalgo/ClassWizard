@@ -91,10 +91,10 @@ Source: [docs/architecture.mmd](docs/architecture.mmd) · image: [docs/architect
 
 ### Web app
 
-The frontend is a React + TypeScript single-page app in `new_frontend/` (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker, nginx builds and serves it and proxies `/api/*` to the backend, so the page and the API share one origin. The original Streamlit MVP is still in `frontend/` but is no longer started.
+The frontend is a React + TypeScript single-page app  (Vite, Tailwind, Radix/shadcn-style components, React Flow, TanStack Query). In Docker, nginx builds and serves it and proxies `/api/*` to the backend, so the page and the API share one origin. 
 
-- **Search preferences** (audit upload, careers, credits, summer terms, priority) are in the left menu. It closes when a search finishes, and the hamburger reopens it.
-- **Careers:** any career needing a bachelor's or graduate degree can be chosen (O*NET job zones 4-5, about 380), plus a few hand-picked computing careers such as Web Developers. Careers are grouped by SOC job family, searchable, and up to 5 can be chosen. Spark scores exactly this set (`ai/recommendations/career_set.py`).
+- **Search preferences** (audit upload, careers, credits, summer terms, priority) are in the left menu. 
+- **Careers:** any career needing a bachelor's or graduate degree can be chosen (O*NET job zones 4-5, about 380), plus a few hand-picked computing careers such as Web Developers. Careers are grouped by SOC job family, searchable, and up to 5 can be chosen. 
 - **Skill graph:** on the left are your taken courses that are prerequisites of the most recommended courses (up to 8), with one node per career.
   - Each career gets its own degree plan. The audit's remaining requirements (named courses, choices, and elective pools such as "6 Credits in ITSC 4@") are filled with the eligible courses that close the most of that career's important O*NET skill gaps. Missing prerequisites are pulled in, then free electives up to the credits still needed.
   - Click a career to expand it into a term-by-term timeline with prerequisite lines; several careers can be open at once. Click a course to open its interactive concept map.
@@ -210,7 +210,7 @@ docker compose up
 
 Account encryption keys are generated on first boot into the `accounts-keys` volume. See [DEPLOYMENT.md](DEPLOYMENT.md) for Google sign-in, smaller models, GPU use, and using an Ollama already running on the host.
 
-**First boot (15-20 minutes).**
+**First boot (15-30 minutes).**
 - The backend image includes PyTorch, Java 17 and PySpark.
 - It unzips each catalog zip in `data/_datasets/uncc-courses/catalog/dataset/` (`undergraduate-catalog-YYYY-YYYY.zip`, `graduate-catalog-YYYY-YYYY.zip`). Each zip becomes its own catalog, and each audit is ranked against the catalog for its level.
   - Only the undergraduate zip is in the repo, so graduate audits get a "catalog is not loaded yet" message.
@@ -224,16 +224,6 @@ Account encryption keys are generated on first boot into the `accounts-keys` vol
 - Later boots skip the catalog, O*NET and programs when their SHA-256 is already in `ingest_runs`.
 - Syllabi reload only when `SYLLABI_RELEASE` in `backend/storage/database/postgres.py` changes.
 - To clear the image and build cache (this keeps the database): `docker compose down --rmi local && docker builder prune --all`.
-
-**Frontend development** (with the stack running):
-
-```bash
-cd new_frontend
-npm install
-npm run dev          # http://localhost:5173, proxies /api to the backend on :8000
-npm test             # vitest
-npm run lint && npm run typecheck
-```
 
 ### Optional: hosted model (OpenRouter)
 
@@ -334,7 +324,6 @@ They saw uses beyond higher education, such as hiring and job search. Their reco
 **Akshat Kumar**
 - Graph and concept-map visualizations
 - Streamlit UI and styling
-- Collected syllabus files
 
 **Caleb Richardson**
 - Course and major-requirement SQL data
@@ -345,13 +334,13 @@ They saw uses beyond higher education, such as hiring and job search. Their reco
 
 **Jackson Redman**
 - Docker build and deployment (DEPLOYMENT.md)
-- Catalog scraper; catalog, programs and O*NET loaded into Postgres
+- DegreeWorks PDF parser with PII removal
 - Hybrid + ALS blended scoring, independent publication, ALS worker, skill evidence for RAG
 - React/TypeScript frontend, encrypted accounts, Google sign-in
 - Per-career degree plans, term sequence, skill gaps
 
 **Scott Do**
-- DegreeWorks PDF parser with PII removal
+- Catalog scraper; catalog, programs and O*NET loaded into Postgres
 - Recommendation pipeline and the `/explain` RAG pipeline with citation checks
 - Ollama in Docker
 - End-to-end `/explain` evaluation harness and hallucination fixes

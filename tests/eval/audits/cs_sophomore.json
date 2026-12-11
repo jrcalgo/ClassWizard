@@ -1,0 +1,212 @@
+{
+ "degree": "Bachelor of Science",
+ "audit_date": "11/19/2026 9:05 AM",
+ "level": "Undergraduate",
+ "classification": "Sophomore",
+ "program": "BS Computer Science",
+ "major": "Computer Science",
+ "college": "College of Computing and Informatics",
+ "catalog_year": "2024-2025",
+ "credits_required": 120,
+ "credits_applied": 54,
+ "courses_completed": [
+  {
+   "code": "WRDS 1103",
+   "title": "Writing and Inquiry in Academic Contexts I and II",
+   "grade": "A-",
+   "credits": 4,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "MATH 1241",
+   "title": "Calculus I",
+   "grade": "B",
+   "credits": 3,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "PSYC 1101",
+   "title": "General Psychology",
+   "grade": "TR",
+   "credits": 3,
+   "term": "Summer 2024"
+  },
+  {
+   "code": "HIST 1110",
+   "title": "Introduction to World History",
+   "grade": "CR",
+   "credits": 3,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "ITSC 1212",
+   "title": "Introduction to Computer Science I",
+   "grade": "A",
+   "credits": 4,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "ITSC 1213",
+   "title": "Introduction to Computer Science II",
+   "grade": "B+",
+   "credits": 4,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "ITSC 1600",
+   "title": "Computing Professionals",
+   "grade": "A",
+   "credits": 2,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "ITSC 2175",
+   "title": "Logic and Algorithms",
+   "grade": "B",
+   "credits": 3,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "ITSC 2181",
+   "title": "Introduction to Computer Systems",
+   "grade": "B-",
+   "credits": 4,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "ITSC 2214",
+   "title": "Data Structures and Algorithms",
+   "grade": "C+",
+   "credits": 3,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "MATH 1242",
+   "title": "Calculus II",
+   "grade": "C",
+   "credits": 3,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "MATH 2164",
+   "title": "Matrices and Linear Algebra",
+   "grade": "B",
+   "credits": 3,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "STAT 2122",
+   "title": "Introduction to Probability and Statistics",
+   "grade": "B",
+   "credits": 3,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "ITSC 2214",
+   "title": "Data Structures and Algorithms",
+   "grade": "D",
+   "credits": 3,
+   "term": "Fall 2025"
+  }
+ ],
+ "courses_in_progress": [
+  {
+   "code": "COMM 1101",
+   "title": "Public Speaking",
+   "grade": "*IP",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITSC 3146",
+   "title": "Introduction to Operating Systems and Networking",
+   "grade": "*IP",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITSC 3155",
+   "title": "Software Engineering",
+   "grade": "*IP",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITCS 3153",
+   "title": "Introduction to Artificial Intelligence",
+   "grade": "*IP",
+   "credits": 3,
+   "term": "Fall 2026"
+  }
+ ],
+ "courses_preregistered": [
+  {
+   "code": "ITSC 3160",
+   "title": "Database Design and Implementation",
+   "grade": "*PR",
+   "credits": 3,
+   "term": "Spring 2027"
+  },
+  {
+   "code": "ITCS 3156",
+   "title": "Introduction to Machine Learning",
+   "grade": "*PR",
+   "credits": 3,
+   "term": "Spring 2027"
+  }
+ ],
+ "courses_not_taken": [
+  {
+   "block": "Natural Science",
+   "text": "1 Class in BIOL 1110 or CHEM 1251 or PHYS 2101",
+   "course_codes": [
+    "BIOL 1110",
+    "CHEM 1251",
+    "PHYS 2101"
+   ]
+  },
+  {
+   "block": "Writing Intensive",
+   "text": "1 Class in @ @ with attribute = W",
+   "course_codes": []
+  },
+  {
+   "block": "Ethics",
+   "text": "1 Class in ITSC 3688",
+   "course_codes": [
+    "ITSC 3688"
+   ]
+  },
+  {
+   "block": "Software Development Projects",
+   "text": "1 Class in ITSC 4155",
+   "course_codes": [
+    "ITSC 4155"
+   ]
+  },
+  {
+   "block": "Mathematics Elective",
+   "text": "1 Class in MATH 2112 or 2171 or STAT 3128",
+   "course_codes": [
+    "MATH 2112",
+    "MATH 2171",
+    "STAT 3128"
+   ]
+  },
+  {
+   "block": "Concentration Electives",
+   "text": "2 Classes in ITCS 4150 or 4152 or 4230 or 4231",
+   "course_codes": [
+    "ITCS 4150",
+    "ITCS 4152",
+    "ITCS 4230",
+    "ITCS 4231"
+   ]
+  },
+  {
+   "block": "Free Electives",
+   "text": "9 Credits in @ @",
+   "course_codes": []
+  }
+ ]
+}

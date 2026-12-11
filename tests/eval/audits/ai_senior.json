@@ -1,0 +1,371 @@
+{
+ "degree": "Bachelor of Science",
+ "audit_date": "10/26/2026 11:31 AM",
+ "level": "Undergraduate",
+ "classification": "Senior",
+ "program": "(UG) Artificial Intelligence-BS",
+ "major": "Artificial Intelligence",
+ "college": "Computing and Informatics",
+ "catalog_year": "2026-2027",
+ "credits_required": 120,
+ "credits_applied": 116,
+ "courses_completed": [
+  {
+   "code": "MATH 1241",
+   "title": "Calculus I",
+   "grade": "",
+   "credits": 3,
+   "term": "Summer 2026"
+  },
+  {
+   "code": "ITSC 1212",
+   "title": "Intro to Computer Science I",
+   "grade": "",
+   "credits": 4,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "ITSC 1213",
+   "title": "Intro to Computer Science II",
+   "grade": "",
+   "credits": 4,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "ITSC 2181",
+   "title": "Intro to Computer Systems",
+   "grade": "",
+   "credits": 4,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "MATH 1103",
+   "title": "Precalc Math Science & Engr",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "HLTH 2101",
+   "title": "Healthy Lifestyles",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2023"
+  },
+  {
+   "code": "INFO 2130",
+   "title": "Intro to Business Computing",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2023"
+  },
+  {
+   "code": "JAPN 1201",
+   "title": "Elementary Japanese I",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "PSYC 2117",
+   "title": "Intro to Lifespan Dev",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "SOCY 2171",
+   "title": "Social Problems",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "ARTA 1502",
+   "title": "Global Arts/Humanities",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2022"
+  },
+  {
+   "code": "BIOL 2120",
+   "title": "General Biology I",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "BIOL 2120L",
+   "title": "General Biology I Lab",
+   "grade": "",
+   "credits": 1,
+   "term": "Fall 2024"
+  },
+  {
+   "code": "BIOL 2130",
+   "title": "General Biology II",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "BIOL 2130L",
+   "title": "General Biology II Laboratory",
+   "grade": "",
+   "credits": 1,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "COMM 1101",
+   "title": "Public Speaking",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2023"
+  },
+  {
+   "code": "CTCM 2530",
+   "title": "Critical Thinking",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2024"
+  },
+  {
+   "code": "HIST 1502",
+   "title": "Global Arts/Humanities",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "HIST 1575",
+   "title": "American Democracy",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2024"
+  },
+  {
+   "code": "HIST 2050",
+   "title": "Themes in U.S. History",
+   "grade": "",
+   "credits": 3,
+   "term": "Summer 2024"
+  },
+  {
+   "code": "INST 1111",
+   "title": "General Education Exemption",
+   "grade": "",
+   "credits": 0,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "ITSC 1600",
+   "title": "Computing Professionals",
+   "grade": "",
+   "credits": 2,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "ITSC 3688",
+   "title": "Comp & Their Impact on Society",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "MATH 1ELE",
+   "title": "Math Elective",
+   "grade": "",
+   "credits": 2,
+   "term": "Spring 2024"
+  },
+  {
+   "code": "MUSC 1512",
+   "title": "Local Arts/Humanities",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2022"
+  },
+  {
+   "code": "POLS 1575",
+   "title": "American Politics",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2025"
+  },
+  {
+   "code": "PSYC 1101",
+   "title": "General Psychology",
+   "grade": "",
+   "credits": 3,
+   "term": "Summer 2023"
+  },
+  {
+   "code": "SOCY 1101",
+   "title": "Intro to Sociology",
+   "grade": "",
+   "credits": 3,
+   "term": "Summer 2024"
+  },
+  {
+   "code": "TRNF 1ELE",
+   "title": "Transfer Elective",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2023"
+  },
+  {
+   "code": "WRDS 1103",
+   "title": "Wrtng & Inqry Acdmc Ctx I & II",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2023"
+  },
+  {
+   "code": "EXER 1ELE",
+   "title": "Exercise Science Elective",
+   "grade": "",
+   "credits": 2,
+   "term": "Fall 2022"
+  },
+  {
+   "code": "ITIS 3130",
+   "title": "Human-Centered Computing",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "ITIS 4010",
+   "title": "Topics in Software & Info Syst",
+   "grade": "",
+   "credits": 3,
+   "term": "Spring 2026"
+  },
+  {
+   "code": "MATH 1101",
+   "title": "College Algebra & Workshop",
+   "grade": "",
+   "credits": 4,
+   "term": "Fall 2025"
+  },
+  {
+   "code": "MATH 2ELE",
+   "title": "Math Elective",
+   "grade": "",
+   "credits": 1,
+   "term": "Summer 2026"
+  }
+ ],
+ "courses_in_progress": [
+  {
+   "code": "ITSC 2214",
+   "title": "Data Structures and Algorithms",
+   "grade": "",
+   "credits": 4,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITSC 2175",
+   "title": "Logic and Algorithms",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "MATH 2112",
+   "title": "Math for Computer Science",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITAI 1600",
+   "title": "AI Literacy for Prof. Success",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITAI 4160",
+   "title": "Databases and Cloud for AI",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2026"
+  },
+  {
+   "code": "ITCS 3216",
+   "title": "Intro to Cognitive Science",
+   "grade": "",
+   "credits": 3,
+   "term": "Fall 2026"
+  }
+ ],
+ "courses_preregistered": [],
+ "courses_not_taken": [
+  {
+   "block": "Software Engineering",
+   "text": "1 Class in ITSC 3155",
+   "course_codes": [
+    "ITSC 3155"
+   ]
+  },
+  {
+   "block": "Introduction to Artificial Intelligence and Ethics",
+   "text": "1 Class in ITAI 2153",
+   "course_codes": [
+    "ITAI 2153"
+   ]
+  },
+  {
+   "block": "Introduction to Machine Learning",
+   "text": "1 Class in ITCS 3156",
+   "course_codes": [
+    "ITCS 3156"
+   ]
+  },
+  {
+   "block": "Introduction to Natural Language or Computer",
+   "text": "1 Class in ITCS 4101 or 4152",
+   "course_codes": [
+    "ITCS 4101",
+    "ITCS 4152"
+   ]
+  },
+  {
+   "block": "",
+   "text": "1 Class in ITCS 4101 or 4121 or 4122 or 4123 or 4145 or 4150 or 4151 or 4152 or ITAI 4153 or 4154 or ITIS 4270 or 4271 or 4353 or 4360",
+   "course_codes": [
+    "ITCS 4101",
+    "ITCS 4121",
+    "ITCS 4122",
+    "ITCS 4123",
+    "ITCS 4145",
+    "ITCS 4150",
+    "ITCS 4151",
+    "ITCS 4152",
+    "ITAI 4153",
+    "ITAI 4154",
+    "ITIS 4270",
+    "ITIS 4271",
+    "ITIS 4353",
+    "ITIS 4360"
+   ]
+  },
+  {
+   "block": "Capstone Course",
+   "text": "1 Class in ITAI 4153 or 4155 or 4154 or ITSC 4681 or 4682 or 4750 or 4850 or 4851 or 4990 or 4991",
+   "course_codes": [
+    "ITAI 4153",
+    "ITAI 4155",
+    "ITAI 4154",
+    "ITSC 4681",
+    "ITSC 4682",
+    "ITSC 4750",
+    "ITSC 4850",
+    "ITSC 4851",
+    "ITSC 4990",
+    "ITSC 4991"
+   ]
+  }
+ ]
+}
