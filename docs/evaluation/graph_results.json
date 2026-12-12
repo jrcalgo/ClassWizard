@@ -1,0 +1,513 @@
+{
+  "questions": [
+    {
+      "id": "P01",
+      "category": "prerequisite_chain",
+      "question": "Which courses teach concepts that are prerequisites for PySpark?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on the UNC Charlotte course catalog, it appears that PySpark is covered in the course ITSC 3155 - Big Data Analytics. The prerequisites for this course include ITSC 3115 - Data Structures and File Structures, and ITSC 3126 - Database Systems, as well as programming skills in Python. Additionally, knowledge of statistics and data analysis concepts, which are covered in courses like STAT 1222 - Introduction to Statistics and ITSC 3116 - Data Mining, may also be helpful."
+        },
+        "Text-only RAG": {
+          "answer": "not found in the data"
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, ITCS 3156 Introduction to Machine Learning covers the technology Python, which is a prerequisite for PySpark [skill:be717e6a736888c9b84082bf2573e57e39bc9fc91bf7f9a0b7eaffe5f54b5744]. Additionally, ITCS 3156 also covers the technology TensorFlow, which is related to PySpark [skill:7b5f3c8c0e94af0b8ad7ef2c805e03bda157fca0c9598e5ad4f57eaf7c858466]."
+        },
+        "KG traversal (new)": {
+          "answer": "not found in the data",
+          "graph_query": {
+            "query": "prerequisite",
+            "concept": "PySpark"
+          }
+        }
+      }
+    },
+    {
+      "id": "P02",
+      "category": "prerequisite_chain",
+      "question": "Which courses teach the concepts I should know before learning logistic regression?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you should have a solid foundation in probability and statistics before diving into logistic regression. I recommend reviewing the concepts covered in STAT 1221 (Introduction to Probability and Statistics) and STAT 2223 (Statistics for Data Science), which cover topics such as probability distributions, Bayes' theorem, and statistical inference. Additionally, MATH 1103 (College Algebra) and MATH 1241 (Calculus I) provide a mathematical foundation that will be helpful in understanding logistic regression."
+        },
+        "Text-only RAG": {
+          "answer": "* STAT 2122, which covers basic statistical terminology and concepts, including probability theory [STAT 2122]. * STAT 1222, which covers introductory topics in statistics, including discrete and continuous random variables, sampling, and hypothesis testing [STAT 1222]. * MATH 1242, which is a prerequisite for MATH 3180, a course that covers logistic regression [MATH 3180].",
+          "before_citation_filter": "Based on the provided evidence, the following courses teach concepts that are relevant to learning logistic regression:\n\n* STAT 2122, which covers basic statistical terminology and concepts, including probability theory [STAT 2122].\n* STAT 1222, which covers introductory topics in statistics, including discrete and continuous random variables, sampling, and hypothesis testing [STAT 1222].\n* MATH 1242, which is a prerequisite for MATH 3180, a course that covers logistic regression [MATH 3180].\n\nThese courses provide a foundation in statistical concepts and probability theory, which are essential for understanding logistic regression."
+        },
+        "KG-grounded RAG": {
+          "answer": "* STAT 3110 (Applied Regression) covers ordinary regression models, logistic regression models, and Poisson regression models. [STAT 3110] * MATH 3180 (Predictive Analytics) and STAT 3180 (Predictive Analytics) both cover Generalized Linear Modeling (GLM) techniques, which include logistic regression. [MATH 3180, STAT 3180] However, please note that the student has not completed the prerequisites for these courses, specifically MATH 1242 and STAT 2122. [MATH 3180, STAT 3180, STAT 3110]"
+        },
+        "KG traversal (new)": {
+          "answer": "* CJUS 4374 Geospatial Analytics and Crime, DTSC 3602 Predictive Analytics and Their Implications B, FINN 3279 Advanced Topics in Risk Management, and PSYC 2391 Research Methodology I, which all cover \"Ordinary Least Squares\" [CJUS 4374, DTSC 3602, FINN 3279, PSYC 2391]. * INFO 3236 Business Analytics, ITCS 4236 Artificial Intelligence for Computer Games, ITIS 4180 Mobile Application Development, ITIS 4260 Introduction to Security Analytics, and SEGR 4154 Bayesian Analysis for Human Decision, which all cover \"decision trees\" [INFO 3236, ITCS 4236, ITIS 4180, ITIS 4260, SEGR 4154].",
+          "before_citation_filter": "Based on the evidence, the following courses cover concepts that are listed as prerequisites for \"logistic regression\": \n\n* CJUS 4374 Geospatial Analytics and Crime, DTSC 3602 Predictive Analytics and Their Implications B, FINN 3279 Advanced Topics in Risk Management, and PSYC 2391 Research Methodology I, which all cover \"Ordinary Least Squares\" [CJUS 4374, DTSC 3602, FINN 3279, PSYC 2391].\n* INFO 3236 Business Analytics, ITCS 4236 Artificial Intelligence for Computer Games, ITIS 4180 Mobile Application Development, ITIS 4260 Introduction to Security Analytics, and SEGR 4154 Bayesian Analysis for Human Decision, which all cover \"decision trees\" [INFO 3236, ITCS 4236, ITIS 4180, ITIS 4260, SEGR 4154].",
+          "graph_query": {
+            "query": "prerequisite",
+            "concept": "logistic regression"
+          }
+        }
+      }
+    },
+    {
+      "id": "P03",
+      "category": "prerequisite_chain",
+      "question": "Which courses teach concepts that are prerequisites for the k-means algorithm?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you'll find that the k-means algorithm is covered in the course ITSC 3153 - Machine Learning. However, to understand the concepts behind k-means, you'll need a solid foundation in linear algebra and statistics. Specifically, the courses MATH 2164 - Linear Algebra and STAT 2122 - Probability and Statistics are prerequisites for ITSC 3153 and provide the necessary background for understanding k-means."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the provided evidence, ITCS 3156 Intro. to Machine Learning and ECGR 3105 Introduction to Machine Learning cover concepts that are prerequisites for the k-means algorithm, specifically linear algebra and probability theory [ITCS 3156, ECGR 3105]."
+        },
+        "KG-grounded RAG": {
+          "answer": "not found in the data"
+        },
+        "KG traversal (new)": {
+          "answer": "According to the evidence, four undergraduate courses teach concepts that are prerequisites for the k-means algorithm: BINF 3101 Sequence Analysis, BINF 3131 Bioinformatics Algorithms, ITCS 3156 Introduction to Machine Learning, and STAT 4115 Statistical Machine Learning [BINF 3101, BINF 3131, ITCS 3156, STAT 4115, graph:prerequisite].",
+          "graph_query": {
+            "query": "prerequisite",
+            "concept": "k-means algorithm"
+          }
+        }
+      }
+    },
+    {
+      "id": "P04",
+      "category": "prerequisite_chain",
+      "question": "What courses cover the background concepts needed before unsupervised learning?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you'll want to take courses that cover the foundational concepts of machine learning and statistics before diving into unsupervised learning. I recommend taking ITSC 3153 - Machine Learning and ITSC 3115 - Statistical Computing, which cover the necessary background concepts in supervised learning, probability, and statistics. Additionally, ITSC 3113 - Data Mining and ITSC 3155 - Data Science with Python may also be helpful in preparing you for unsupervised learning concepts. These courses will provide a solid foundation for understanding the more advanced topics in unsupervised learning."
+        },
+        "Text-only RAG": {
+          "answer": "not found in the data"
+        },
+        "KG-grounded RAG": {
+          "answer": "not found in the data"
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, three undergraduate courses cover the background concepts needed before unsupervised learning: STAT 4115 Statistical Machine Learning [STAT 4115], ECGR 4105 Introduction to Machine Learning [ECGR 4105], and ITCS 3156 Introduction to Machine Learning [ITCS 3156].",
+          "before_citation_filter": "Based on the evidence, three undergraduate courses cover the background concepts needed before unsupervised learning: STAT 4115 Statistical Machine Learning [STAT 4115], ECGR 4105 Introduction to Machine Learning [ECGR 4105], and ITCS 3156 Introduction to Machine Learning [ITCS 3156]. These courses cover \"supervised learning\", which is listed as a prerequisite for \"unsupervised learning\" in HCIP_6162.pdf.",
+          "graph_query": {
+            "query": "prerequisite",
+            "concept": "unsupervised learning"
+          }
+        }
+      }
+    },
+    {
+      "id": "P05",
+      "category": "prerequisite_chain",
+      "question": "Which courses teach concepts that come before data transformation?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you've likely already taken some foundational courses. Data transformation typically follows data preprocessing, which is often covered in courses like ITSC 3155: Data Mining or ITSC 3115: Data Science. However, the concepts that come before data transformation are usually introduced in courses like ITSC 1212: Introduction to Data Science, ITSC 3153: Data Structures and File Management, or STAT 1222: Introduction to Probability and Statistics. These courses cover the basics of data, data types, and statistical concepts that are essential for data transformation."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the provided evidence, ITSC 1213 Introduction to Computer Science II [ITSC 1213] and ITSC 2214 Data Structures and Algorithms [ITSC 2214] teach concepts that come before data transformation, such as data organization, data structures, and algorithm design. Additionally, DTSC 2302 Modeling and Society [DTSC 2302] covers relational databases and statistical methods, which are also foundational concepts that precede data transformation."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, ITCS 3156 (Introduction to Machine Learning) and DTSC 3602 (Predictive Analytics and Their Implications B) teach concepts that come before data transformation, as they cover machine learning and predictive analytics, which are steps that typically occur before data transformation. [ITCS 3156, DTSC 3602]"
+        },
+        "KG traversal (new)": {
+          "answer": "These courses cover \"data preprocessing\" or \"data cleaning\", which are listed as prerequisites for \"data transformation\" in DSBA_6162.pdf and HCIP_6162.pdf, respectively. [ITCS 3156, ITCS 3162, ITCS 4180, ITIS 4180, ITIS 4260, POLS 2220]",
+          "before_citation_filter": "Based on the evidence, the following courses teach concepts that come before data transformation: ITCS 3156 Introduction to Machine Learning, ITCS 3162 Introduction to Data Mining, ITCS 4180 Mobile Application Development, ITIS 4180 Mobile Application Development, ITIS 4260 Introduction to Security Analytics, and POLS 2220 Political Science Methods. These courses cover \"data preprocessing\" or \"data cleaning\", which are listed as prerequisites for \"data transformation\" in DSBA_6162.pdf and HCIP_6162.pdf, respectively. [ITCS 3156, ITCS 3162, ITCS 4180, ITIS 4180, ITIS 4260, POLS 2220]",
+          "graph_query": {
+            "query": "prerequisite",
+            "concept": "data transformation"
+          }
+        }
+      }
+    },
+    {
+      "id": "S01",
+      "category": "subtype",
+      "question": "Which courses teach specific types of machine learning?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you can take ITSC 3153 - Machine Learning to learn the fundamentals of machine learning. For more specialized courses, you can take ITSC 4153 - Deep Learning to learn about deep learning techniques, and ITSC 4155 - Natural Language Processing to learn about machine learning for text and language processing. Additionally, ITSC 4156 - Computer Vision covers machine learning for image and video processing."
+        },
+        "Text-only RAG": {
+          "answer": "ITCS 3156 covers supervised learning, unsupervised learning, and reinforcement learning [ITCS 3156]. ECGR 4105 covers supervised and unsupervised learning approaches, including deep learning [ECGR 4105]."
+        },
+        "KG-grounded RAG": {
+          "answer": "ECGR 4105 covers supervised and unsupervised learning approaches, including deep learning [ECGR 4105]. ITCS 3156 covers classification and regression based on Linear Algebra, Probability Theory, and Optimization, and includes algorithms such as linear regression, perceptrons, naive Bayes, logistic regression, neural networks, dimensionality reduction, clustering, and reinforcement learning [ITCS 3156]."
+        },
+        "KG traversal (new)": {
+          "answer": "ITCS 3156 covers \"Reinforcement Learning\", \"Supervised Learning\", and \"Unsupervised Learning\" [ITCS 3156]. ITIS 4180 covers \"Decision Trees\", \"Gradient Boosting\", and \"Random Forest Classifier\" [ITIS 4180]. STAT 4115 covers \"Supervised Learning\" and \"Unsupervised Learning\" [STAT 4115]. ECGR 4105 covers \"Supervised Learning\" [ECGR 4105]. INFO 3236, ITCS 4180, ITCS 4236, ITIS 4260, and SEGR 4154 cover \"Decision Trees\" [INFO 3236, ITCS 4180, ITCS 4236, ITIS 4260, SEGR 4154].",
+          "before_citation_filter": "Several courses teach specific types of machine learning. ITCS 3156 covers \"Reinforcement Learning\", \"Supervised Learning\", and \"Unsupervised Learning\" [ITCS 3156]. ITIS 4180 covers \"Decision Trees\", \"Gradient Boosting\", and \"Random Forest Classifier\" [ITIS 4180]. STAT 4115 covers \"Supervised Learning\" and \"Unsupervised Learning\" [STAT 4115]. ECGR 4105 covers \"Supervised Learning\" [ECGR 4105]. INFO 3236, ITCS 4180, ITCS 4236, ITIS 4260, and SEGR 4154 cover \"Decision Trees\" [INFO 3236, ITCS 4180, ITCS 4236, ITIS 4260, SEGR 4154].",
+          "graph_query": {
+            "query": "subtype",
+            "concept": "machine learning"
+          }
+        }
+      }
+    },
+    {
+      "id": "S02",
+      "category": "subtype",
+      "question": "Which courses teach particular kinds of regression analysis?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you can take STAT 3221: Regression Analysis, which covers simple and multiple linear regression, as well as some non-linear regression models. Additionally, STAT 4221: Advanced Regression Analysis delves deeper into topics such as generalized linear models, logistic regression, and time series analysis. If you're interested in machine learning applications, you may also want to consider DSBA 6211: Machine Learning, which covers regression techniques from a more computational perspective."
+        },
+        "Text-only RAG": {
+          "answer": "STAT 3110 teaches simple and multiple linear regression, as well as logistic and Poisson regression models [STAT 3110]. STAT 1322 covers linear regression [STAT 1322]. MATH 3180 and STAT 3180 cover linear, multivariate, and logistic regression [MATH 3180, STAT 3180]. ECON 3112 teaches simple and multiple regression models [ECON 3112]. INFO 3236 covers multiple linear regression and logistic regression [INFO 3236].",
+          "before_citation_filter": "Several courses teach particular kinds of regression analysis. STAT 3110 teaches simple and multiple linear regression, as well as logistic and Poisson regression models [STAT 3110]. STAT 1322 covers linear regression [STAT 1322]. MATH 3180 and STAT 3180 cover linear, multivariate, and logistic regression [MATH 3180, STAT 3180]. ECON 3112 teaches simple and multiple regression models [ECON 3112]. INFO 3236 covers multiple linear regression and logistic regression [INFO 3236]."
+        },
+        "KG-grounded RAG": {
+          "answer": "[STAT 3110] STAT 2122 covers simple linear regression. [STAT 2122] MATH 3180 applies Generalized Linear Modeling (GLM) techniques based on Gaussian, Binomial, Poisson, and Gamma families of distributions. [MATH 3180]"
+        },
+        "KG traversal (new)": {
+          "answer": "ITIS 4180 and ITCS 4180 teach \"Coefficient of Determination\", \"Linear Regression Model\", and \"Model Evaluation Metrics\" [ITIS 4180, ITCS 4180]. DTSC 3602, CJUS 4374, FINN 3279, and SOCY 3155 cover \"Ordinary Least Squares\" [DTSC 3602, CJUS 4374, FINN 3279, SOCY 3155]. Additionally, MKTG 3228 and PSYC 2117 teach \"Model Evaluation Metrics\" and \"Coefficient of Determination\", respectively [MKTG 3228, PSYC 2117].",
+          "before_citation_filter": "Several courses cover specific kinds of regression analysis. ITIS 4180 and ITCS 4180 teach \"Coefficient of Determination\", \"Linear Regression Model\", and \"Model Evaluation Metrics\" [ITIS 4180, ITCS 4180]. DTSC 3602, CJUS 4374, FINN 3279, and SOCY 3155 cover \"Ordinary Least Squares\" [DTSC 3602, CJUS 4374, FINN 3279, SOCY 3155]. Additionally, MKTG 3228 and PSYC 2117 teach \"Model Evaluation Metrics\" and \"Coefficient of Determination\", respectively [MKTG 3228, PSYC 2117].",
+          "graph_query": {
+            "query": "subtype",
+            "concept": "regression analysis"
+          }
+        }
+      }
+    },
+    {
+      "id": "S03",
+      "category": "subtype",
+      "question": "Which courses teach specific kinds of identity and access management?",
+      "answers": {
+        "No RAG": {
+          "answer": "The course ITCS 6151, Information Security and Privacy, covers identity and access management as part of its broader security curriculum. Additionally, ITCS 6161, Network Security, may also touch on identity and access management in the context of network security. Another course that might be relevant is ITCS 6181, Cybersecurity Management, which could cover identity and access management from a management perspective."
+        },
+        "Text-only RAG": {
+          "answer": "ITIS 4210 teaches identity and access management, specifically covering topics such as authentication, authorization, role-based access, and identity governance [ITIS 4210]. ITIS 4210 also explores the principles and technologies of digital identity across various ecosystems [ITIS 4210]. Additionally, ITIS 4166 implements secure user authentication and authorization mechanisms [ITIS 4166]."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, ITIS 4210 Introduction to Identity & Access Management teaches specific kinds of identity and access management, including authentication, authorization, role-based access, and identity governance [ITIS 4210]."
+        },
+        "KG traversal (new)": {
+          "answer": "Specifically, ITIS 3261 covers \"Access Control Models\", \"Authentication Protocols\", \"Authorization Mechanisms\", and \"Identity Management\" [ITIS 3261], while ITIS 4260 covers \"Authentication Protocols\" and \"Authorization Mechanisms\" [ITIS 4260].",
+          "before_citation_filter": "Based on the evidence, ITIS 3261 Foundations of Cloud Computing and ITIS 4260 Introduction to Security Analytics teach specific kinds of identity and access management. Specifically, ITIS 3261 covers \"Access Control Models\", \"Authentication Protocols\", \"Authorization Mechanisms\", and \"Identity Management\" [ITIS 3261], while ITIS 4260 covers \"Authentication Protocols\" and \"Authorization Mechanisms\" [ITIS 4260].",
+          "graph_query": {
+            "query": "subtype",
+            "concept": "identity and access management"
+          }
+        }
+      }
+    },
+    {
+      "id": "S04",
+      "category": "subtype",
+      "question": "Which courses teach specific forms of abstraction, such as those used in object-oriented programming?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you can explore specific forms of abstraction, such as those used in object-oriented programming, in courses like ITCS 2216 - Data Structures and Algorithms, and ITCS 2214 - Object-Oriented Programming. These courses will help you understand how to design and implement abstract data types and algorithms using object-oriented programming principles. Additionally, ITCS 3160 - Software Engineering may also cover abstraction concepts in the context of software design patterns."
+        },
+        "Text-only RAG": {
+          "answer": "* ITCS 3112: Design and Implementation of Object-Oriented Systems, which covers object-oriented programming principles, including encapsulation, inheritance, polymorphism, and abstraction [ITCS 3112]. * ECGR 2105: Computer Programming, which teaches object-oriented design and programming, and how to abstract and design effective class interfaces [ECGR 2105]. * INFO 3231: Business Applications Development, which covers object-oriented programming methods and techniques using C# [INFO 3231]. * SEGR 2105: Computational Methods for Systems Engineering I, which emphasizes Object-Oriented Programming Language, specifically Python [SEGR 2105].",
+          "before_citation_filter": "Based on the provided evidence, the following courses teach specific forms of abstraction, such as those used in object-oriented programming:\n\n* ITCS 3112: Design and Implementation of Object-Oriented Systems, which covers object-oriented programming principles, including encapsulation, inheritance, polymorphism, and abstraction [ITCS 3112].\n* ECGR 2105: Computer Programming, which teaches object-oriented design and programming, and how to abstract and design effective class interfaces [ECGR 2105].\n* INFO 3231: Business Applications Development, which covers object-oriented programming methods and techniques using C# [INFO 3231].\n* SEGR 2105: Computational Methods for Systems Engineering I, which emphasizes Object-Oriented Programming Language, specifically Python [SEGR 2105].\n\nThese courses all mention teaching object-oriented programming concepts, which involve abstraction."
+        },
+        "KG-grounded RAG": {
+          "answer": "ITCS 3112 covers object-oriented programming principles, including encapsulation, inheritance, polymorphism, and abstraction [ITCS 3112]. ECGR 2105 covers object-oriented design and programming, including abstraction and classes [ECGR 2105]."
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, two undergraduate courses teach specific forms of abstraction: ITCS 3112 Design and Implementation of Object-Oriented Systems [ITCS 3112] and INFO 3231 Business Applications Development [INFO 3231]. ITCS 3112 covers encapsulation, inheritance, and polymorphism, all of which are kinds of abstraction [ITCS 3112]. INFO 3231 also covers inheritance, a kind of abstraction [INFO 3231].",
+          "graph_query": {
+            "query": "subtype",
+            "concept": "abstraction"
+          }
+        }
+      }
+    },
+    {
+      "id": "S05",
+      "category": "subtype",
+      "question": "Which courses teach specific types of multivariate data analysis?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major at UNC Charlotte, you can take STAT 3221: Applied Multivariate Statistical Analysis, which covers various multivariate techniques such as principal component analysis, factor analysis, and cluster analysis. Additionally, STAT 4221: Advanced Statistical Computing and Data Analysis also covers advanced multivariate data analysis techniques. Furthermore, ITSC 3155: Data Mining also covers some multivariate data analysis techniques, specifically in the context of data mining."
+        },
+        "Text-only RAG": {
+          "answer": "STAT 3160 teaches factor analysis, correspondence analysis, cluster analysis, and multivariate analysis of variance (MANOVA) [STAT 3160]. INFO 3236 covers cluster analysis [INFO 3236]."
+        },
+        "KG-grounded RAG": {
+          "answer": "* STAT 3160 (Applied Multivariate Analysis) covers cluster analysis, principal components, factor analysis, discriminant analysis, and Hotelling T2 [STAT 3160]. * MATH 3180 (Predictive Analytics) covers exploratory data analysis, data visualization, and Generalized Linear Modeling (GLM) techniques [MATH 3180]. * INFO 3236 (Business Analytics) covers data mining and business intelligence methods, including decision trees, logistic regression, and cluster analysis [INFO 3236]."
+        },
+        "KG traversal (new)": {
+          "answer": "GEOG 1103 and GEOG 4000 cover \"Spatial data analysis\" [GEOG 1103, GEOG 4000]. MUPF 1122 covers \"Time series analysis\" [MUPF 1122]. SEGR 4154 covers \"Discriminant analysis\" [SEGR 4154]. STAT 3160 and STAT 4115 cover \"Factor analysis\" [STAT 3160, STAT 4115].",
+          "before_citation_filter": "Several courses teach specific types of multivariate data analysis. GEOG 1103 and GEOG 4000 cover \"Spatial data analysis\" [GEOG 1103, GEOG 4000]. MUPF 1122 covers \"Time series analysis\" [MUPF 1122]. SEGR 4154 covers \"Discriminant analysis\" [SEGR 4154]. STAT 3160 and STAT 4115 cover \"Factor analysis\" [STAT 3160, STAT 4115].",
+          "graph_query": {
+            "query": "subtype",
+            "concept": "multivariate data analysis"
+          }
+        }
+      }
+    },
+    {
+      "id": "G01",
+      "category": "skill_gap",
+      "question": "Which of my remaining courses cover skills a Data Engineer needs that I haven't covered yet?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on the UNC Charlotte catalog for 2026-2027, it appears that you still need to take ITCS 6152 - Data Engineering and ITCS 6162 - Big Data Analytics, which cover skills such as data warehousing, ETL, and big data processing. These courses are relevant to a Data Engineer role and are not yet reflected in your completed credits. Additionally, you may also consider taking ITCS 6166 - Cloud Computing, which covers cloud-based data engineering skills."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I found that DTSC 3400 Data Science Practicum [DTSC 3400] covers skills relevant to a Data Engineer, such as working on data science projects with industry partners. Additionally, ITSC 2214 Data Structures & Algorithms [ITSC 2214] covers non-cognitive skills known as competencies that are valuable in a career as a Data Engineer.",
+          "before_citation_filter": "Based on the evidence, I found that DTSC 3400 Data Science Practicum [DTSC 3400] covers skills relevant to a Data Engineer, such as working on data science projects with industry partners. Additionally, ITSC 2214 Data Structures & Algorithms [ITSC 2214] covers non-cognitive skills known as competencies that are valuable in a career as a Data Engineer. \n\nPlease note that these courses may not be the only ones that cover relevant skills, and it's always best to consult with your academic advisor for personalized recommendations."
+        },
+        "KG-grounded RAG": {
+          "answer": "not found in the data"
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, I found that ITAI 4153 Introduction to Machine Learning Operations covers the Database Architects skill \"Monitoring\" [ITAI 4153], which is relevant to Data Engineers. Additionally, ITIS 4353 Social Technology Design covers the Database Architects skill \"Design\" [ITIS 4353], which is also relevant to Data Engineers.",
+          "before_citation_filter": "Based on the evidence, I found that ITAI 4153 Introduction to Machine Learning Operations covers the Database Architects skill \"Monitoring\" [ITAI 4153], which is relevant to Data Engineers. Additionally, ITIS 4353 Social Technology Design covers the Database Architects skill \"Design\" [ITIS 4353], which is also relevant to Data Engineers. Both courses can fill one of your remaining requirements.",
+          "graph_query": {
+            "query": "skill_gap",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "G02",
+      "category": "skill_gap",
+      "question": "Which of my remaining courses cover data scientist skills I don't have yet?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on the 2026-2027 UNC Charlotte catalog, as an Artificial Intelligence major, you have already completed most of the required courses. To cover data scientist skills you may not have yet, I recommend taking ITIS 6251 - Data Mining and ITIS 6252 - Data Visualization, which are electives that can help you gain skills in data analysis and visualization. Additionally, you may also consider taking DSBA 6155 - Business Analytics, which covers data-driven decision-making and business intelligence."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I recommend DTSC 3400 Data Science Practicum [DTSC 3400] and DTSC 3900 Undergraduate Research [DTSC 3900] as they both cover data science skills. Additionally, INFO 3236 Business Analytics [INFO 3236] covers data mining and business intelligence methods, which may be relevant to data scientist skills."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the evidence, I recommend ITCS 3156 Introduction to Machine Learning, which covers skills relevant to Data Scientists, such as machine learning algorithms, Python, and data analysis [ITCS 3156]. Additionally, ITCS 4102 Programming Languages may be relevant, as it covers programming languages and technologies like C++ [skill:bd18709370c7075f1d7d2ad42826a715a9371ac3a5e05e20d509ee6e60187f29]."
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, ITAI 4153 Introduction to Machine Learning Operations covers the Data Scientists skill \"Monitoring\", which you haven't covered yet [ITAI 4153]. Additionally, the graph analysis shows that there is only one remaining course that covers one of the Data Scientists skills you haven't covered yet [graph:skill_gap].",
+          "before_citation_filter": "Based on the evidence, ITAI 4153 Introduction to Machine Learning Operations covers the Data Scientists skill \"Monitoring\", which you haven't covered yet [ITAI 4153]. This course can fill one of your remaining requirements. Additionally, the graph analysis shows that there is only one remaining course that covers one of the Data Scientists skills you haven't covered yet [graph:skill_gap].",
+          "graph_query": {
+            "query": "skill_gap",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "G03",
+      "category": "skill_gap",
+      "question": "Which of my remaining courses would cover information security analyst skills I haven't covered yet?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on the UNC Charlotte catalog for 2026-2027, I would recommend taking ITIS 3136 - Network Security or ITIS 3236 - Cybersecurity Fundamentals to cover information security analyst skills you may not have covered yet. These courses focus on security principles, threat analysis, and risk management, which are essential skills for an information security analyst. Additionally, you may also consider taking ITIS 4136 - Advanced Network Security or ITIS 4236 - Incident Response and Threat Hunting, but these courses may have prerequisites that you should check before enrolling."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I recommend ITIS 4246, which covers hands-on experience with designing, deploying, securing, and defending enterprise network services, including securing network communication, single-sign-on services, and security policy design and development [ITIS 4246]. This course seems to align with the skills of an Information Security Analyst, such as assessing system vulnerabilities for security risks and proposing and implementing risk mitigation strategies [15-1212.00]. Additionally, ITIS 4260, Introduction to Cybersecurity Analytics, may also be relevant, as it focuses on security-related sense-making and decision-making based on data analytics techniques [ITIS 4260]."
+        },
+        "KG-grounded RAG": {
+          "answer": "This course has a connection to the career skill \"Python\" [skill:235f4dced41dc59617ab68d40c70c66bf936844305d1ed369d234ba639ed6157]."
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, ITAI 4153 Introduction to Machine Learning Operations covers two Information Security Analysts skills that you haven't covered yet: \"Monitoring\" and \"Public Safety and Security\" [ITAI 4153].",
+          "before_citation_filter": "Based on the evidence, ITAI 4153 Introduction to Machine Learning Operations covers two Information Security Analysts skills that you haven't covered yet: \"Monitoring\" and \"Public Safety and Security\" [ITAI 4153]. This course can still fill one of your remaining requirements.",
+          "graph_query": {
+            "query": "skill_gap",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "G04",
+      "category": "skill_gap",
+      "question": "Which of my remaining courses cover skills a computer and information research scientist needs that my courses so far don't?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on your major in Artificial Intelligence and the courses you've completed so far, it appears that you have a strong foundation in programming, data structures, algorithms, and AI-specific topics. To complement your existing skills, I would recommend taking courses that focus on research methods, scientific computing, and domain-specific applications. Two courses that may be relevant are ITSC 3153 - Human-Computer Interaction and ITSC 4155 - Data Mining. These courses can help you develop skills in user-centered design, data analysis, and scientific inquiry, which are valuable for a career as a computer and information research scientist."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I found that ITIS 4353 /5353 Social Technology Design covers skills related to Human-Centered AI (HCAI) and User Experience (UX), which are relevant to a computer and information research scientist career [15-1299.00]. Additionally, ITCS 3050 Topics in Computer Science and ITCS 4010 Topics in Computer Science may also cover relevant skills, but the specific topics are not specified in the evidence [ITCS 3050, ITCS 4010]."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the evidence, ITIS 4353 Social Technology Design covers skills relevant to Computer and Information Research Scientists, such as understanding how to make sense of and leverage social data traces, and describing social theories and technological affordances that influence how people adopt, interact with, and abandon technologies [ITIS 4353]."
+        },
+        "KG traversal (new)": {
+          "answer": "ITAI 4153 Introduction to Machine Learning Operations covers the skill \"Monitoring\" [ITAI 4153]. ITIS 4353 Social Technology Design covers the skill \"Design\" [ITIS 4353].",
+          "before_citation_filter": "Based on the evidence, two courses can fill one of your remaining requirements and cover skills a Computer and Information Research Scientist needs that your completed courses do not yet cover. ITAI 4153 Introduction to Machine Learning Operations covers the skill \"Monitoring\" [ITAI 4153]. ITIS 4353 Social Technology Design covers the skill \"Design\" [ITIS 4353].",
+          "graph_query": {
+            "query": "skill_gap",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "G05",
+      "category": "skill_gap",
+      "question": "Which of my remaining courses cover data warehousing specialist skills I am still missing?",
+      "answers": {
+        "No RAG": {
+          "answer": "Based on the UNC Charlotte catalog for 2026-2027, it appears that you may want to consider taking ITIS 3130 - Data Warehousing and Business Intelligence, which covers data warehousing concepts, design, and implementation. Additionally, ITIS 3150 - Data Mining and Business Analytics may also be relevant, as it covers data analysis and visualization techniques that are often used in data warehousing. If you have already taken these courses, you may want to consider speaking with your advisor to determine if there are other courses that can help you gain the specific skills you are looking for."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I found that Data Warehousing Specialists require skills in designing, modeling, or implementing corporate data warehousing activities, programming and configuring warehouses of database information, and providing support to warehouse users [15-1243.01]. The course INFO 3236 Business Analytics covers data mining and business intelligence methods, including query building and reporting, which may be relevant to data warehousing specialist skills [INFO 3236]. Additionally, DTSC 3400 Data Science Practicum involves working on data science projects with a community or industry partner, which could potentially cover data warehousing activities [DTSC 3400].",
+          "before_citation_filter": "Based on the evidence, I found that Data Warehousing Specialists require skills in designing, modeling, or implementing corporate data warehousing activities, programming and configuring warehouses of database information, and providing support to warehouse users [15-1243.01]. \n\nThe course INFO 3236 Business Analytics covers data mining and business intelligence methods, including query building and reporting, which may be relevant to data warehousing specialist skills [INFO 3236]. Additionally, DTSC 3400 Data Science Practicum involves working on data science projects with a community or industry partner, which could potentially cover data warehousing activities [DTSC 3400]. \n\nPlease note that these courses may not explicitly cover all the skills required for a Data Warehousing Specialist, but they may provide some relevant skills and knowledge."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, I found that ITCS 4102 Programming Languages has a computed connection to O*NET skill \"Programming\" [skill:12dc83cac1fbfe2ffbbc3705b3bf0cac7b4a6ef1255c4acc14759008584d0ed5] and O*NET technology \"C++\" [skill:0c75278123021d2556d130faf34c396c02cb98d21123b6fbf172f743039a5112], which are relevant to Data Warehousing Specialists. Additionally, ITCS 4102 meets the catalog prerequisite rule with the student's completed course ITSC 2214 [ITCS 4102]."
+        },
+        "KG traversal (new)": {
+          "answer": "Based on the evidence, ITIS 4353 Social Technology Design covers the Data Warehousing Specialists skill \"Design\" [ITIS 4353], which is one of the skills you have not covered yet [graph:skill_gap].",
+          "before_citation_filter": "Based on the evidence, ITIS 4353 Social Technology Design covers the Data Warehousing Specialists skill \"Design\" [ITIS 4353], which is one of the skills you have not covered yet [graph:skill_gap]. This course can fill one of your remaining requirements.",
+          "graph_query": {
+            "query": "skill_gap",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "T01",
+      "category": "career_technology",
+      "question": "Which of my remaining courses teach technologies that data scientists use?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you're likely interested in courses that align with data science technologies. Based on the 2026-2027 catalog, I recommend checking out ITIS 6251 - Data Mining and ITIS 6252 - Machine Learning, which cover key technologies used in data science. Additionally, ITCS 6155 - Data Science with Python and ITCS 6165 - Big Data Analytics may also be relevant."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, I recommend DTSC 3400 Data Science Practicum [DTSC 3400] as it involves direct involvement on one or more data science projects with a community or industry partner, which likely utilizes technologies used by data scientists. Additionally, ITCS 3050 Topics in Computer Science [ITCS 3050] may also cover relevant technologies, as it is a topics course that supplements regular computer science offerings at the 3000 level."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, I found that [INFO 3130] Management Information Systems mentions the use of database accumulation and generation, capabilities of information processing, and evaluation and modification of information systems, which may be relevant to data scientists. Additionally, [DTSC 3400] Data Science Practicum involves direct involvement on one or more data science projects with a community or industry partner, which may also be relevant to data scientists."
+        },
+        "KG traversal (new)": {
+          "answer": "* ITCS 3156 Introduction to Machine Learning, which teaches GitHub, Python, Scikit-learn, and TensorFlow [ITCS 3156]. * ITCS 4122 Visual Analytics, which teaches Tableau [ITCS 4122]. * ITCS 4150 Mobile Robotics, which teaches Python [ITCS 4150].",
+          "before_citation_filter": "Based on the evidence, the following courses teach technologies that data scientists use:\n\n* ITCS 3156 Introduction to Machine Learning, which teaches GitHub, Python, Scikit-learn, and TensorFlow [ITCS 3156].\n* ITCS 4122 Visual Analytics, which teaches Tableau [ITCS 4122].\n* ITCS 4150 Mobile Robotics, which teaches Python [ITCS 4150].\n\nThese courses can still fill one of your remaining requirements.",
+          "graph_query": {
+            "query": "technology",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "T02",
+      "category": "career_technology",
+      "question": "Which of my remaining courses teach tools that software developers use on the job?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you're likely interested in courses that cover industry-standard tools. I'd recommend checking out ITCS 4153 - Software Engineering, which covers software development methodologies, tools, and best practices. Additionally, ITCS 3160 - Human-Computer Interaction may also touch on design and development tools used in the industry."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the provided evidence, INFO 3231 Business Applications Development [INFO 3231] teaches graphical user interface development using object-oriented, event-driven programming methods and techniques with a high-level development tool, which is a tool that software developers use on the job. Additionally, ITCS 3050 [ITCS 3050] has students work on individual projects to showcase their skills, which may include using tools that software developers use on the job, although the specific tools are not mentioned."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the evidence, I recommend ITSC 3155 Software Engineering, which covers software engineering principles, methods, and techniques that can help improve the process of creating software [ITSC 3155]. Additionally, INFO 3231 Business Applications Development teaches graphical user interface development using object-oriented, event-driven programming methods and techniques with a high-level development tool such as Visual Basic or Java [INFO 3231]."
+        },
+        "KG traversal (new)": {
+          "answer": "Specifically, ITCS 3156 teaches GitHub, Python, and TensorFlow [ITCS 3156]; ITCS 4122 teaches Figma and Tableau [ITCS 4122]; and ITCS 4150 teaches Python [ITCS 4150].",
+          "before_citation_filter": "Based on the evidence, ITCS 3156 Introduction to Machine Learning, ITCS 4122 Visual Analytics, and ITCS 4150 Mobile Robotics teach tools that software developers use on the job. Specifically, ITCS 3156 teaches GitHub, Python, and TensorFlow [ITCS 3156]; ITCS 4122 teaches Figma and Tableau [ITCS 4122]; and ITCS 4150 teaches Python [ITCS 4150].",
+          "graph_query": {
+            "query": "technology",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "T03",
+      "category": "career_technology",
+      "question": "Which of my remaining courses teach software that statisticians use?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you may want to consider taking courses that focus on data analysis and statistical software. One course that comes to mind is STAT 3221 - Statistical Computing, which covers programming languages and software commonly used in statistics, such as R and Python. Another course that may be relevant is DSBA 6211 - Data Mining, which covers data analysis and machine learning techniques using software like R, Python, and SQL."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, INFO 3236 teaches SAS Viya, which is a software tool that statisticians may use [INFO 3236]. Additionally, INFO 2130 teaches Microsoft Excel, which is also a software tool that statisticians may use [INFO 2130]."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the evidence, ITCS 3156 teaches Python, which is a technology used by statisticians [skill:0d435f509d0553e31196093d450aedcf62dec9c9c8a545094d5a45764a4259cb]. Additionally, STAT 1222 covers Microsoft Excel, which is also a technology used by statisticians [skill:518496e7969363b8754a0142d22d2250649b2db91b4f36e2e1814894b494b336]."
+        },
+        "KG traversal (new)": {
+          "answer": "Specifically, ITCS 3156 Introduction to Machine Learning teaches Python [ITCS 3156], ITCS 4122 Visual Analytics teaches Tableau [ITCS 4122], and ITCS 4150 Mobile Robotics also teaches Python [ITCS 4150].",
+          "before_citation_filter": "Based on the evidence, three courses that teach software used by statisticians are available to you. Specifically, ITCS 3156 Introduction to Machine Learning teaches Python [ITCS 3156], ITCS 4122 Visual Analytics teaches Tableau [ITCS 4122], and ITCS 4150 Mobile Robotics also teaches Python [ITCS 4150].",
+          "graph_query": {
+            "query": "technology",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "T04",
+      "category": "career_technology",
+      "question": "Which of my remaining courses teach technologies database administrators work with?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you have already taken some relevant courses, but to learn about technologies database administrators work with, I would recommend taking ITIS 3130 - Database Systems. This course covers the design, implementation, and management of database systems, which is a crucial skill for database administrators. Additionally, you may also consider taking ITIS 3150 - Data Warehousing and Business Intelligence, which deals with data storage, retrieval, and analysis, all of which are important for database administrators."
+        },
+        "Text-only RAG": {
+          "answer": "However, INFO 3130 mentions \"conventional, as well as state-of-the-art, information technologies\" which might be relevant to database administration [INFO 3130]. Additionally, ITSC 2600 introduces the computer science program and discusses career paths, which could potentially include database administration [ITSC 2600].",
+          "before_citation_filter": "Based on the provided evidence, I couldn't find a direct connection between the remaining courses and technologies used by database administrators. However, INFO 3130 mentions \"conventional, as well as state-of-the-art, information technologies\" which might be relevant to database administration [INFO 3130]. Additionally, ITSC 2600 introduces the computer science program and discusses career paths, which could potentially include database administration [ITSC 2600]."
+        },
+        "KG-grounded RAG": {
+          "answer": "Based on the provided evidence, INFO 3130 Management Information Systems [INFO 3130] covers database accumulation and generation, which is relevant to the work of Database Administrators."
+        },
+        "KG traversal (new)": {
+          "answer": "These courses teach technologies such as GitHub, Tableau, and Python, which are listed by O*NET as technologies used by Database Administrators. [ITCS 3156, ITCS 4122, ITCS 4150, graph:technology]",
+          "before_citation_filter": "Based on the evidence, three of your remaining courses teach technologies that database administrators work with: ITCS 3156 Introduction to Machine Learning, ITCS 4122 Visual Analytics, and ITCS 4150 Mobile Robotics. These courses teach technologies such as GitHub, Tableau, and Python, which are listed by O*NET as technologies used by Database Administrators. [ITCS 3156, ITCS 4122, ITCS 4150, graph:technology]",
+          "graph_query": {
+            "query": "technology",
+            "concept": null
+          }
+        }
+      }
+    },
+    {
+      "id": "T05",
+      "category": "career_technology",
+      "question": "Which of my remaining courses teach technologies information security analysts use?",
+      "answers": {
+        "No RAG": {
+          "answer": "As an AI major, you may want to consider taking ITCS 6151: Network Security or ITCS 6152: Cryptography, which cover fundamental concepts and technologies used in information security. Additionally, ITCS 6161: Cybersecurity Fundamentals and ITCS 6162: Incident Response and Threat Hunting may also be relevant. These courses can provide you with hands-on experience with security tools and technologies, such as firewalls, intrusion detection systems, and encryption methods."
+        },
+        "Text-only RAG": {
+          "answer": "Based on the evidence, ITIS 4246 [ITIS 4246] teaches hands-on experience with designing, deploying, securing, and defending enterprise network services, which is relevant to the work of Information Security Analysts. Additionally, ITCS 3050 [ITCS 3050] and ITCS 4010 [ITCS 4010] may also cover relevant topics, but the specific topics are not specified in the evidence."
+        },
+        "KG-grounded RAG": {
+          "answer": "However, ITIS 4246 Competitive Cyber Defense [ITIS 4246] covers topics related to securing network communication, firewall and IDS deployment, and log analysis, which may be relevant to the field of Information Security Analysts."
+        },
+        "KG traversal (new)": {
+          "answer": "Specifically, ITCS 3156 Introduction to Machine Learning teaches GitHub and Python [ITCS 3156], ITCS 4122 Visual Analytics teaches Tableau [ITCS 4122], and ITCS 4150 Mobile Robotics teaches Python [ITCS 4150].",
+          "before_citation_filter": "Based on the evidence, three of your remaining courses teach technologies that Information Security Analysts use. Specifically, ITCS 3156 Introduction to Machine Learning teaches GitHub and Python [ITCS 3156], ITCS 4122 Visual Analytics teaches Tableau [ITCS 4122], and ITCS 4150 Mobile Robotics teaches Python [ITCS 4150].",
+          "graph_query": {
+            "query": "technology",
+            "concept": null
+          }
+        }
+      }
+    }
+  ],
+  "model": "openrouter/meta-llama/llama-3.1-70b-instruct",
+  "temperature": 0.1,
+  "provenance": {
+    "run_at_utc": "2026-12-12T02:59:53+00:00",
+    "git_commit": "0692ee8bd992c568166ebd08f4679fdd011891b2",
+    "sha256": {
+      "graph_compare.py": "eaa64c3b63eef311d73cd9903d91b27d75333895d1bc598249a878cc21897682",
+      "graph_questions.json": "5ca0d57940849044a1ae7f0552a9b33ea82d2dba385f6d565e98724a0383c049",
+      "ai_senior.json": "7f559080ac43d03a20adf83e3fa17ec3fff48a22ebc6a19a098744861fb3849b"
+    },
+    "database_releases": {
+      "catalog:Undergraduate 2026-2027": "5b7598dcee4117413c19695aa770098c1608f5550a3fff716cc2ceed9f5c6bfe:loader2",
+      "onet": "89e1e2792b4d5543d21b674bf6a73ea01f6882fe7d3584efa20863ab57fcf30a",
+      "onet_job_zones": "473da7edcdba6ee36f3e2a0781c088493cd82fda0a575c87895983e15ef14da2",
+      "onet_transferable_skills": "b98f2425aabf32db71a846bdc47f79d6eb7a1d8cefa6088f574a9c44a3984cd4",
+      "programs": "c67893078546d02a1942f22c3de52cae452bc7d44da1cd0c58d6ef4902616dce",
+      "spark_als": "als-v1-seed42-ranks8,16,32-reg.01,.05,.1-iter10:6a291d887de73043739b7e489f36dd3fbfc1d440d58b77c8e9a9fdf5b6028697",
+      "spark_als_count": "1449308",
+      "spark_blend": "blend-v1-70-30",
+      "spark_hybrid": "catalog-hybrid-v2:catalog:Undergraduate 2026-2027=5b7598dcee4117413c19695aa770098c1608f5550a3fff716cc2ceed9f5c6bfe:loader2;onet=89e1e2792b4d5543d21b674bf6a73ea01f6882fe7d3584efa20863ab57fcf30a;syllabi=v3;syllabus_records=bc94da22a8d8082dec0fbb2aee5bacbd9d58ba1f4d934da1f46077bc1f639cef:p4",
+      "spark_hybrid_count": "1449308",
+      "spark_training_fingerprint": "6a291d887de73043739b7e489f36dd3fbfc1d440d58b77c8e9a9fdf5b6028697",
+      "syllabi": "v3",
+      "syllabus_records": "bc94da22a8d8082dec0fbb2aee5bacbd9d58ba1f4d934da1f46077bc1f639cef:p4"
+    }
+  }
+}

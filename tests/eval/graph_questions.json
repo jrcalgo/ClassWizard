@@ -1,0 +1,835 @@
+{
+ "about": [
+  "20 questions for tests/eval/graph_compare.py. Each needs two or three links in the graph, not one lookup.",
+  "Same student as rag_questions.json: the Artificial Intelligence BS senior (tests/eval/audits/ai_senior.json).",
+  "query and concept say which graph query answers the question; answer_key is that query's result, written by `graph_compare.py key` before any answer was generated. The graph baseline never sees either.",
+  "P01 and G01 are the two examples asked for. O*NET has no Data Engineer, so G01 uses Database Architects, the closest occupation the app offers.",
+  "Graded correct when the answer names at least two answer_key courses (one when the key has one or two) for the right reason, partial when it names one without the reason, wrong otherwise. P01's key is empty: correct is saying the data records no prerequisites for PySpark, or naming real courses that teach Python, SQL or distributed data processing."
+ ],
+ "items": [
+  {
+   "id": "P01",
+   "category": "prerequisite_chain",
+   "query": "prerequisite",
+   "concept": "PySpark",
+   "soc": "15-2051.00",
+   "question": "Which courses teach concepts that are prerequisites for PySpark?",
+   "answer_key": {}
+  },
+  {
+   "id": "P02",
+   "category": "prerequisite_chain",
+   "query": "prerequisite",
+   "concept": "logistic regression",
+   "soc": "15-2051.00",
+   "question": "Which courses teach the concepts I should know before learning logistic regression?",
+   "answer_key": {
+    "CJUS 4374": [
+     [
+      "Ordinary Least Squares",
+      "HLTH_6241.pdf"
+     ]
+    ],
+    "DTSC 3602": [
+     [
+      "Ordinary Least Squares",
+      "HLTH_6241.pdf"
+     ]
+    ],
+    "FINN 3279": [
+     [
+      "Ordinary Least Squares",
+      "HLTH_6241.pdf"
+     ]
+    ],
+    "INFO 3236": [
+     [
+      "decision trees",
+      "INFO_3236.pdf"
+     ]
+    ],
+    "ITCS 4236": [
+     [
+      "decision trees",
+      "INFO_3236.pdf"
+     ]
+    ],
+    "ITIS 4180": [
+     [
+      "decision trees",
+      "INFO_3236.pdf"
+     ]
+    ],
+    "ITIS 4260": [
+     [
+      "decision trees",
+      "INFO_3236.pdf"
+     ]
+    ],
+    "PSYC 2391": [
+     [
+      "Ordinary Least Squares",
+      "HLTH_6241.pdf"
+     ]
+    ],
+    "SEGR 4154": [
+     [
+      "decision trees",
+      "INFO_3236.pdf"
+     ]
+    ],
+    "SOCY 3155": [
+     [
+      "Ordinary Least Squares",
+      "HLTH_6241.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "P03",
+   "category": "prerequisite_chain",
+   "query": "prerequisite",
+   "concept": "k-means algorithm",
+   "soc": "15-2051.00",
+   "question": "Which courses teach concepts that are prerequisites for the k-means algorithm?",
+   "answer_key": {
+    "BINF 3101": [
+     [
+      "hierarchical clustering",
+      "HCIP_6162.pdf"
+     ]
+    ],
+    "BINF 3131": [
+     [
+      "hierarchical clustering",
+      "HCIP_6162.pdf"
+     ]
+    ],
+    "ITCS 3156": [
+     [
+      "unsupervised learning",
+      "DSBA_6162.pdf"
+     ]
+    ],
+    "STAT 4115": [
+     [
+      "unsupervised learning",
+      "DSBA_6162.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "P04",
+   "category": "prerequisite_chain",
+   "query": "prerequisite",
+   "concept": "unsupervised learning",
+   "soc": "15-2051.00",
+   "question": "What courses cover the background concepts needed before unsupervised learning?",
+   "answer_key": {
+    "ECGR 4105": [
+     [
+      "supervised learning",
+      "HCIP_6162.pdf"
+     ]
+    ],
+    "ITCS 3156": [
+     [
+      "supervised learning",
+      "HCIP_6162.pdf"
+     ]
+    ],
+    "STAT 4115": [
+     [
+      "cross-validation",
+      "STAT_6115.pdf"
+     ],
+     [
+      "supervised learning",
+      "HCIP_6162.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "P05",
+   "category": "prerequisite_chain",
+   "query": "prerequisite",
+   "concept": "data transformation",
+   "soc": "15-2051.00",
+   "question": "Which courses teach concepts that come before data transformation?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "data preprocessing",
+      "DSBA_6162.pdf"
+     ]
+    ],
+    "ITCS 3162": [
+     [
+      "data preprocessing",
+      "DSBA_6162.pdf"
+     ]
+    ],
+    "ITCS 4180": [
+     [
+      "data preprocessing",
+      "DSBA_6162.pdf"
+     ]
+    ],
+    "ITIS 4180": [
+     [
+      "data preprocessing",
+      "DSBA_6162.pdf"
+     ]
+    ],
+    "ITIS 4260": [
+     [
+      "data cleaning",
+      "HCIP_6162.pdf"
+     ]
+    ],
+    "POLS 2220": [
+     [
+      "data cleaning",
+      "HCIP_6162.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S01",
+   "category": "subtype",
+   "query": "subtype",
+   "concept": "machine learning",
+   "soc": "15-2051.00",
+   "question": "Which courses teach specific types of machine learning?",
+   "answer_key": {
+    "ECGR 4105": [
+     [
+      "Supervised Learning",
+      "ITCS_3156.pdf"
+     ]
+    ],
+    "INFO 3236": [
+     [
+      "Decision Trees",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "ITCS 3156": [
+     [
+      "Reinforcement Learning",
+      "ITCS_3156.pdf"
+     ],
+     [
+      "Supervised Learning",
+      "ITCS_3156.pdf"
+     ],
+     [
+      "Unsupervised Learning",
+      "ITCS_3156.pdf"
+     ]
+    ],
+    "ITCS 4180": [
+     [
+      "Random Forest Classifier",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "ITCS 4236": [
+     [
+      "Decision Trees",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "ITIS 4180": [
+     [
+      "Decision Trees",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Gradient Boosting",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Random Forest Classifier",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "ITIS 4260": [
+     [
+      "Decision Trees",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "SEGR 4154": [
+     [
+      "Decision Trees",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "STAT 4115": [
+     [
+      "Supervised Learning",
+      "ITCS_3156.pdf"
+     ],
+     [
+      "Unsupervised Learning",
+      "ITCS_3156.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S02",
+   "category": "subtype",
+   "query": "subtype",
+   "concept": "regression analysis",
+   "soc": "15-2051.00",
+   "question": "Which courses teach particular kinds of regression analysis?",
+   "answer_key": {
+    "CJUS 4374": [
+     [
+      "Ordinary Least Squares",
+      "PSYC_2391.pdf"
+     ]
+    ],
+    "DTSC 3602": [
+     [
+      "Model Evaluation Metrics",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Ordinary Least Squares",
+      "PSYC_2391.pdf"
+     ]
+    ],
+    "FINN 3279": [
+     [
+      "Ordinary Least Squares",
+      "PSYC_2391.pdf"
+     ]
+    ],
+    "ITCS 4180": [
+     [
+      "Coefficient of Determination",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Model Evaluation Metrics",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "ITIS 4180": [
+     [
+      "Coefficient of Determination",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Linear Regression Model",
+      "ITIS_4180.pdf"
+     ],
+     [
+      "Model Evaluation Metrics",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "MKTG 3228": [
+     [
+      "Model Evaluation Metrics",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "PSYC 2117": [
+     [
+      "Coefficient of Determination",
+      "ITIS_4180.pdf"
+     ]
+    ],
+    "PSYC 2391": [
+     [
+      "Ordinary Least Squares",
+      "PSYC_2391.pdf"
+     ]
+    ],
+    "SOCY 3155": [
+     [
+      "Ordinary Least Squares",
+      "PSYC_2391.pdf"
+     ]
+    ],
+    "STAT 1221": [
+     [
+      "Coefficient of Determination",
+      "ITIS_4180.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S03",
+   "category": "subtype",
+   "query": "subtype",
+   "concept": "identity and access management",
+   "soc": "15-1212.00",
+   "question": "Which courses teach specific kinds of identity and access management?",
+   "answer_key": {
+    "ITIS 3261": [
+     [
+      "Access Control Models",
+      "ITIS_3261.pdf"
+     ],
+     [
+      "Authentication Protocols",
+      "ITIS_3261.pdf"
+     ],
+     [
+      "Authorization Mechanisms",
+      "ITIS_3261.pdf"
+     ],
+     [
+      "Identity Management",
+      "ITIS_3261.pdf"
+     ],
+     [
+      "Role-Based Access Control",
+      "ITIS_3261.pdf"
+     ]
+    ],
+    "ITIS 4260": [
+     [
+      "Authentication Protocols",
+      "ITIS_3261.pdf"
+     ],
+     [
+      "Authorization Mechanisms",
+      "ITIS_3261.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S04",
+   "category": "subtype",
+   "query": "subtype",
+   "concept": "abstraction",
+   "soc": "15-1252.00",
+   "question": "Which courses teach specific forms of abstraction, such as those used in object-oriented programming?",
+   "answer_key": {
+    "INFO 3231": [
+     [
+      "inheritance",
+      "ITCS_3112.pdf"
+     ]
+    ],
+    "ITCS 3112": [
+     [
+      "encapsulation",
+      "ITCS_3112.pdf"
+     ],
+     [
+      "inheritance",
+      "ITCS_3112.pdf"
+     ],
+     [
+      "polymorphism",
+      "ITCS_3112.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "S05",
+   "category": "subtype",
+   "query": "subtype",
+   "concept": "multivariate data analysis",
+   "soc": "15-2051.00",
+   "question": "Which courses teach specific types of multivariate data analysis?",
+   "answer_key": {
+    "GEOG 1103": [
+     [
+      "Spatial data analysis",
+      "HLTH_8271.pdf"
+     ]
+    ],
+    "GEOG 4000": [
+     [
+      "Spatial data analysis",
+      "HLTH_8271.pdf"
+     ]
+    ],
+    "MUPF 1122": [
+     [
+      "Time series analysis",
+      "HLTH_8271.pdf"
+     ]
+    ],
+    "SEGR 4154": [
+     [
+      "Discriminant analysis",
+      "HLTH_8271.pdf"
+     ]
+    ],
+    "STAT 3160": [
+     [
+      "Factor analysis",
+      "HLTH_8271.pdf"
+     ]
+    ],
+    "STAT 4115": [
+     [
+      "Factor analysis",
+      "HLTH_8271.pdf"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "G01",
+   "category": "skill_gap",
+   "query": "skill_gap",
+   "soc": "15-1243.00",
+   "question": "Which of my remaining courses cover skills a Data Engineer needs that I haven't covered yet?",
+   "answer_key": {
+    "ITAI 4153": [
+     [
+      "Monitoring",
+      "monitoring protocols"
+     ]
+    ],
+    "ITIS 4353": [
+     [
+      "Design",
+      "User Experience Design"
+     ]
+    ]
+   },
+   "missing_skills": [
+    "Active Learning",
+    "Complex Problem Solving",
+    "Computers and Electronics",
+    "Coordination",
+    "Design",
+    "Engineering and Technology",
+    "English Language",
+    "Judgment and Decision Making",
+    "Mathematics",
+    "Monitoring",
+    "Operations Analysis",
+    "Reading Comprehension",
+    "Service Orientation",
+    "Speaking",
+    "Systems Analysis",
+    "Systems Evaluation",
+    "Technology Design"
+   ]
+  },
+  {
+   "id": "G02",
+   "category": "skill_gap",
+   "query": "skill_gap",
+   "soc": "15-2051.00",
+   "question": "Which of my remaining courses cover data scientist skills I don't have yet?",
+   "answer_key": {
+    "ITAI 4153": [
+     [
+      "Monitoring",
+      "monitoring protocols"
+     ]
+    ]
+   },
+   "missing_skills": [
+    "Active Learning",
+    "Complex Problem Solving",
+    "Computers and Electronics",
+    "English Language",
+    "Judgment and Decision Making",
+    "Mathematics",
+    "Monitoring",
+    "Reading Comprehension",
+    "Speaking"
+   ]
+  },
+  {
+   "id": "G03",
+   "category": "skill_gap",
+   "query": "skill_gap",
+   "soc": "15-1212.00",
+   "question": "Which of my remaining courses would cover information security analyst skills I haven't covered yet?",
+   "answer_key": {
+    "ITAI 4153": [
+     [
+      "Monitoring",
+      "monitoring protocols"
+     ],
+     [
+      "Public Safety and Security",
+      "security measures"
+     ]
+    ]
+   },
+   "missing_skills": [
+    "Active Learning",
+    "Administration and Management",
+    "Complex Problem Solving",
+    "Computers and Electronics",
+    "Coordination",
+    "Customer and Personal Service",
+    "Education and Training",
+    "Engineering and Technology",
+    "English Language",
+    "Judgment and Decision Making",
+    "Monitoring",
+    "Operations Monitoring",
+    "Public Safety and Security",
+    "Quality Control Analysis",
+    "Reading Comprehension",
+    "Speaking",
+    "Systems Analysis",
+    "Systems Evaluation",
+    "Telecommunications"
+   ]
+  },
+  {
+   "id": "G04",
+   "category": "skill_gap",
+   "query": "skill_gap",
+   "soc": "15-1221.00",
+   "question": "Which of my remaining courses cover skills a computer and information research scientist needs that my courses so far don't?",
+   "answer_key": {
+    "ITAI 4153": [
+     [
+      "Monitoring",
+      "monitoring protocols"
+     ]
+    ],
+    "ITIS 4353": [
+     [
+      "Design",
+      "User Experience Design"
+     ]
+    ]
+   },
+   "missing_skills": [
+    "Active Learning",
+    "Administration and Management",
+    "Complex Problem Solving",
+    "Computers and Electronics",
+    "Coordination",
+    "Design",
+    "Engineering and Technology",
+    "English Language",
+    "Instructing",
+    "Judgment and Decision Making",
+    "Learning Strategies",
+    "Mathematics",
+    "Monitoring",
+    "Operations Analysis",
+    "Reading Comprehension",
+    "Speaking",
+    "Systems Analysis",
+    "Systems Evaluation",
+    "Technology Design",
+    "Telecommunications"
+   ]
+  },
+  {
+   "id": "G05",
+   "category": "skill_gap",
+   "query": "skill_gap",
+   "soc": "15-1243.01",
+   "question": "Which of my remaining courses cover data warehousing specialist skills I am still missing?",
+   "answer_key": {
+    "ITIS 4353": [
+     [
+      "Design",
+      "User Experience Design"
+     ]
+    ]
+   },
+   "missing_skills": [
+    "Active Learning",
+    "Complex Problem Solving",
+    "Computers and Electronics",
+    "Coordination",
+    "Design",
+    "English Language",
+    "Judgment and Decision Making",
+    "Mathematics",
+    "Reading Comprehension",
+    "Speaking",
+    "Systems Analysis",
+    "Systems Evaluation"
+   ]
+  },
+  {
+   "id": "T01",
+   "category": "career_technology",
+   "query": "technology",
+   "soc": "15-2051.00",
+   "question": "Which of my remaining courses teach technologies that data scientists use?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "GitHub",
+      "GitHub"
+     ],
+     [
+      "Python",
+      "Python"
+     ],
+     [
+      "Scikit-learn",
+      "Scikit-Learn"
+     ],
+     [
+      "TensorFlow",
+      "TensorFlow"
+     ]
+    ],
+    "ITCS 4122": [
+     [
+      "Tableau",
+      "Tableau"
+     ]
+    ],
+    "ITCS 4150": [
+     [
+      "Python",
+      "Python"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T02",
+   "category": "career_technology",
+   "query": "technology",
+   "soc": "15-1252.00",
+   "question": "Which of my remaining courses teach tools that software developers use on the job?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "GitHub",
+      "GitHub"
+     ],
+     [
+      "Python",
+      "Python"
+     ],
+     [
+      "TensorFlow",
+      "TensorFlow"
+     ]
+    ],
+    "ITCS 4122": [
+     [
+      "Figma",
+      "Figma"
+     ],
+     [
+      "Tableau",
+      "Tableau"
+     ]
+    ],
+    "ITCS 4150": [
+     [
+      "Python",
+      "Python"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T03",
+   "category": "career_technology",
+   "query": "technology",
+   "soc": "15-2041.00",
+   "question": "Which of my remaining courses teach software that statisticians use?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "Python",
+      "Python"
+     ]
+    ],
+    "ITCS 4122": [
+     [
+      "Tableau",
+      "Tableau"
+     ]
+    ],
+    "ITCS 4150": [
+     [
+      "Python",
+      "Python"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T04",
+   "category": "career_technology",
+   "query": "technology",
+   "soc": "15-1242.00",
+   "question": "Which of my remaining courses teach technologies database administrators work with?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "GitHub",
+      "GitHub"
+     ],
+     [
+      "Python",
+      "Python"
+     ]
+    ],
+    "ITCS 4122": [
+     [
+      "Tableau",
+      "Tableau"
+     ]
+    ],
+    "ITCS 4150": [
+     [
+      "Python",
+      "Python"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T05",
+   "category": "career_technology",
+   "query": "technology",
+   "soc": "15-1212.00",
+   "question": "Which of my remaining courses teach technologies information security analysts use?",
+   "answer_key": {
+    "ITCS 3156": [
+     [
+      "GitHub",
+      "GitHub"
+     ],
+     [
+      "Python",
+      "Python"
+     ]
+    ],
+    "ITCS 4122": [
+     [
+      "Tableau",
+      "Tableau"
+     ]
+    ],
+    "ITCS 4150": [
+     [
+      "Python",
+      "Python"
+     ]
+    ]
+   }
+  }
+ ]
+}
