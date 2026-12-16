@@ -1,0 +1,3 @@
+# Blank sheets handed to annotators: `python -m ai.evaluation.annotation.build_samples`
+# writes them from samples/, and the filled-in copies in returned/ carry the same rows.
+sheets/

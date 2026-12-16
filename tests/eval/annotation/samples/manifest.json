@@ -1,0 +1,88 @@
+{
+  "seed": 20261217,
+  "inputs": {
+    "triples_csv": {
+      "path": "data/uncc-courses/syllabi/valid_triples_for_postgres.csv",
+      "sha256": "e74e8805f490034e9ad74d1d1a3e1a7cfc5f38dfccbcb71d8ceaad91b02305b2"
+    },
+    "term_links": {
+      "path": "data/lake/annotation_snapshot/gold/term_links",
+      "rows": 4514,
+      "sha256_of_parquet_parts": "3d3958d92d73ef91c5798c23df145ed1e2017df2e37ef74b80a3e8151388cc9c"
+    },
+    "syllabus_records": {
+      "path": "data/_datasets/uncc-courses/syllabi/syllabus-records.zip",
+      "sha256": "bc94da22a8d8082dec0fbb2aee5bacbd9d58ba1f4d934da1f46077bc1f639cef"
+    }
+  },
+  "triples": {
+    "population_N_h": {
+      "covers": 49196,
+      "is_subclass_of": 700,
+      "part_of": 6650,
+      "prerequisite_for": 3871,
+      "used_for": 1857
+    },
+    "sample_n_h": {
+      "covers": 80,
+      "is_subclass_of": 30,
+      "part_of": 30,
+      "prerequisite_for": 30,
+      "used_for": 30
+    },
+    "population_total": 62274
+  },
+  "links": {
+    "population_N_h": {
+      "semantic_055_065": 3228,
+      "semantic_065_075": 905,
+      "semantic_075_up": 320,
+      "technology_exact": 61
+    },
+    "sample_n_h": {
+      "semantic_055_065": 27,
+      "semantic_065_075": 27,
+      "semantic_075_up": 26,
+      "technology_exact": 20
+    },
+    "population_total": 4514
+  },
+  "pilot": {
+    "triples": {
+      "covers": 2,
+      "is_subclass_of": 2,
+      "part_of": 2,
+      "prerequisite_for": 2,
+      "used_for": 2
+    },
+    "links": {
+      "semantic_055_065": 3,
+      "semantic_065_075": 3,
+      "semantic_075_up": 2,
+      "technology_exact": 2
+    }
+  },
+  "annotators": [
+    "annotator_A",
+    "annotator_B"
+  ],
+  "labels": [
+    "correct",
+    "incorrect",
+    "unsure"
+  ],
+  "sheets": [
+    "annotator_A_triples.csv",
+    "annotator_A_triples.xlsx",
+    "annotator_B_triples.csv",
+    "annotator_B_triples.xlsx",
+    "annotator_A_links.csv",
+    "annotator_A_links.xlsx",
+    "annotator_B_links.csv",
+    "annotator_B_links.xlsx",
+    "annotator_A_pilot.csv",
+    "annotator_A_pilot.xlsx",
+    "annotator_B_pilot.csv",
+    "annotator_B_pilot.xlsx"
+  ]
+}

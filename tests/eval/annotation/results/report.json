@@ -1,0 +1,597 @@
+{
+  "triples": {
+    "items": 200,
+    "blank_labels": {
+      "annotator_A": [],
+      "annotator_B": []
+    },
+    "label_counts": {
+      "annotator_A": {
+        "correct": 155,
+        "incorrect": 45
+      },
+      "annotator_B": {
+        "correct": 142,
+        "incorrect": 52,
+        "unsure": 6
+      }
+    },
+    "agreement": {
+      "items_both_labelled": 200,
+      "items_both_definite": 194,
+      "raw_agreement_3cat": 0.71,
+      "kappa_3cat": 0.25878594249201264,
+      "kappa_3cat_ci": [
+        0.10618996798292438,
+        0.3933526944175541
+      ],
+      "raw_agreement": 0.7319587628865979,
+      "kappa": 0.2630040911747514,
+      "kappa_ci": [
+        0.1114733736997359,
+        0.40715948777648425
+      ],
+      "pabak": 0.4639175257731958,
+      "table": {
+        "A_correct|B_correct": 122,
+        "A_correct|B_incorrect": 32,
+        "A_incorrect|B_correct": 20,
+        "A_incorrect|B_incorrect": 20
+      },
+      "error_type_items": 20,
+      "error_type_raw_agreement": 0.6,
+      "error_type_kappa": 0.3869731800766283,
+      "kappa_by_stratum": {
+        "covers": {
+          "n": 76,
+          "raw": 0.8289473684210527,
+          "kappa": 0.45833333333333337
+        },
+        "is_subclass_of": {
+          "n": 29,
+          "raw": 0.6551724137931034,
+          "kappa": 0.23280423280423285
+        },
+        "part_of": {
+          "n": 30,
+          "raw": 0.7666666666666667,
+          "kappa": -0.12903225806451588
+        },
+        "prerequisite_for": {
+          "n": 29,
+          "raw": 0.5862068965517241,
+          "kappa": 0.1512195121951219
+        },
+        "used_for": {
+          "n": 30,
+          "raw": 0.6666666666666666,
+          "kappa": 0.2647058823529411
+        }
+      },
+      "interpretation": "fair"
+    },
+    "adjudication": {
+      "file": "adjudication_triples.xlsx",
+      "state": "written",
+      "items": 58,
+      "answered": 0,
+      "pending": [
+        "T012",
+        "T013",
+        "T020",
+        "T023",
+        "T025",
+        "T029",
+        "T031",
+        "T037",
+        "T039",
+        "T041",
+        "T045",
+        "T049",
+        "T050",
+        "T052",
+        "T055",
+        "T058",
+        "T059",
+        "T060",
+        "T064",
+        "T065",
+        "T068",
+        "T072",
+        "T077",
+        "T083",
+        "T096",
+        "T099",
+        "T100",
+        "T104",
+        "T105",
+        "T107",
+        "T109",
+        "T111",
+        "T116",
+        "T119",
+        "T122",
+        "T126",
+        "T128",
+        "T129",
+        "T132",
+        "T135",
+        "T141",
+        "T144",
+        "T147",
+        "T149",
+        "T151",
+        "T156",
+        "T158",
+        "T161",
+        "T163",
+        "T164",
+        "T171",
+        "T175",
+        "T181",
+        "T184",
+        "T193",
+        "T196",
+        "T199",
+        "T200"
+      ]
+    },
+    "final": false,
+    "precision": {
+      "agreed_only": {
+        "estimate": 0.8788925204865182,
+        "ci": [
+          0.8071054493048613,
+          0.9506795916681752
+        ],
+        "n": 142,
+        "dropped_strata": [],
+        "sample_correct": 122,
+        "sample_judged": 142
+      },
+      "strict": {
+        "estimate": 0.6749025810664697,
+        "ci": [
+          0.5914593553007523,
+          0.7583458068321871
+        ],
+        "n": 200,
+        "dropped_strata": [],
+        "sample_correct": 123,
+        "sample_judged": 200
+      },
+      "lenient": {
+        "estimate": 0.8667442806521716,
+        "ci": [
+          0.8009583375507882,
+          0.932530223753555
+        ],
+        "n": 200,
+        "dropped_strata": [],
+        "sample_correct": 175,
+        "sample_judged": 200
+      },
+      "annotator_A_alone": {
+        "estimate": 0.7416382974167925,
+        "ci": [
+          0.6607498545078913,
+          0.8225267403256938
+        ],
+        "n": 200,
+        "dropped_strata": [],
+        "sample_correct": 155,
+        "sample_judged": 200
+      },
+      "annotator_B_alone": {
+        "estimate": 0.8352275692181815,
+        "ci": [
+          0.7690086796163551,
+          0.901446458820008
+        ],
+        "n": 194,
+        "dropped_strata": [],
+        "sample_correct": 142,
+        "sample_judged": 194
+      },
+      "gold": {
+        "estimate": 0.8788925204865182,
+        "ci": [
+          0.8071054493048613,
+          0.9506795916681752
+        ],
+        "n": 142,
+        "dropped_strata": [],
+        "sample_correct": 122,
+        "sample_judged": 142
+      }
+    },
+    "breakdowns": {
+      "stratum": {
+        "covers": {
+          "correct": 55,
+          "judged": 63,
+          "precision": 0.873015873015873,
+          "ci": [
+            0.7689296542427497,
+            0.9342267517756688
+          ]
+        },
+        "is_subclass_of": {
+          "correct": 15,
+          "judged": 19,
+          "precision": 0.7894736842105263,
+          "ci": [
+            0.5666572136911628,
+            0.9149232342638266
+          ]
+        },
+        "part_of": {
+          "correct": 23,
+          "judged": 23,
+          "precision": 1.0,
+          "ci": [
+            0.8568833796149266,
+            1.0
+          ]
+        },
+        "prerequisite_for": {
+          "correct": 14,
+          "judged": 17,
+          "precision": 0.8235294117647058,
+          "ci": [
+            0.5897054122922163,
+            0.938088734108536
+          ]
+        },
+        "used_for": {
+          "correct": 15,
+          "judged": 20,
+          "precision": 0.75,
+          "ci": [
+            0.5312991206074114,
+            0.8881382993000237
+          ]
+        }
+      },
+      "confidence": {
+        "0.60": {
+          "correct": 20,
+          "judged": 24,
+          "precision": 0.8333333333333334,
+          "ci": [
+            0.6414692917870997,
+            0.9332132371786819
+          ]
+        },
+        "0.65": {
+          "correct": 12,
+          "judged": 13,
+          "precision": 0.9230769230769231,
+          "ci": [
+            0.666860488286395,
+            0.986289578909774
+          ]
+        },
+        "0.75": {
+          "correct": 1,
+          "judged": 2,
+          "precision": 0.5,
+          "ci": [
+            0.09453120463920084,
+            0.9054687953607992
+          ]
+        },
+        "0.80": {
+          "correct": 23,
+          "judged": 28,
+          "precision": 0.8214285714285714,
+          "ci": [
+            0.6440857505322257,
+            0.9212149810424002
+          ]
+        },
+        "0.85": {
+          "correct": 31,
+          "judged": 36,
+          "precision": 0.8611111111111112,
+          "ci": [
+            0.7134046947289879,
+            0.9391818502934882
+          ]
+        },
+        "0.90": {
+          "correct": 35,
+          "judged": 39,
+          "precision": 0.8974358974358975,
+          "ci": [
+            0.7642114540654643,
+            0.9593866868357126
+          ]
+        }
+      },
+      "inferred": {
+        "False": {
+          "correct": 90,
+          "judged": 105,
+          "precision": 0.8571428571428571,
+          "ci": [
+            0.7776004670107398,
+            0.9114751919419394
+          ]
+        },
+        "True": {
+          "correct": 32,
+          "judged": 37,
+          "precision": 0.8648648648648649,
+          "ci": [
+            0.7202258808047923,
+            0.9408670561168389
+          ]
+        }
+      }
+    },
+    "gold_error_types": {
+      "(annotators named different types)": 8,
+      "junk_concept": 8,
+      "wrong_relation": 2,
+      "not_taught": 2
+    },
+    "population_N_h": {
+      "covers": 49196,
+      "is_subclass_of": 700,
+      "part_of": 6650,
+      "prerequisite_for": 3871,
+      "used_for": 1857
+    }
+  },
+  "links": {
+    "items": 100,
+    "blank_labels": {
+      "annotator_A": [],
+      "annotator_B": []
+    },
+    "label_counts": {
+      "annotator_A": {
+        "correct": 80,
+        "incorrect": 20
+      },
+      "annotator_B": {
+        "correct": 72,
+        "incorrect": 26,
+        "unsure": 2
+      }
+    },
+    "agreement": {
+      "items_both_labelled": 100,
+      "items_both_definite": 98,
+      "raw_agreement_3cat": 0.75,
+      "kappa_3cat": 0.3279569892473118,
+      "kappa_3cat_ci": [
+        0.11764705882352952,
+        0.5247995247995247
+      ],
+      "raw_agreement": 0.7653061224489796,
+      "kappa": 0.34132086499123315,
+      "kappa_ci": [
+        0.12500000000000003,
+        0.5478662053056518
+      ],
+      "pabak": 0.5306122448979591,
+      "table": {
+        "A_correct|B_correct": 64,
+        "A_correct|B_incorrect": 15,
+        "A_incorrect|B_correct": 8,
+        "A_incorrect|B_incorrect": 11
+      },
+      "error_type_items": 11,
+      "error_type_raw_agreement": 0.36363636363636365,
+      "error_type_kappa": 0.04938271604938272,
+      "kappa_by_stratum": {
+        "semantic_055_065": {
+          "n": 26,
+          "raw": 0.7692307692307693,
+          "kappa": 0.5384615384615385
+        },
+        "semantic_065_075": {
+          "n": 26,
+          "raw": 0.6153846153846154,
+          "kappa": 0.10344827586206898
+        },
+        "semantic_075_up": {
+          "n": 26,
+          "raw": 0.8076923076923077,
+          "kappa": -0.10169491525423717
+        },
+        "technology_exact": {
+          "n": 20,
+          "raw": 0.9,
+          "kappa": -0.05263157894736848
+        }
+      },
+      "interpretation": "fair"
+    },
+    "adjudication": {
+      "file": "adjudication_links.xlsx",
+      "state": "written",
+      "items": 25,
+      "answered": 0,
+      "pending": [
+        "L001",
+        "L003",
+        "L010",
+        "L013",
+        "L018",
+        "L025",
+        "L033",
+        "L036",
+        "L038",
+        "L046",
+        "L052",
+        "L055",
+        "L056",
+        "L060",
+        "L061",
+        "L062",
+        "L064",
+        "L069",
+        "L077",
+        "L078",
+        "L079",
+        "L080",
+        "L089",
+        "L093",
+        "L096"
+      ]
+    },
+    "final": false,
+    "precision": {
+      "agreed_only": {
+        "estimate": 0.6763651971643775,
+        "ci": [
+          0.5164635621986464,
+          0.8362668321301086
+        ],
+        "n": 75,
+        "dropped_strata": [],
+        "sample_correct": 64,
+        "sample_judged": 75
+      },
+      "strict": {
+        "estimate": 0.5102624061640455,
+        "ci": [
+          0.3705150559638415,
+          0.6500097563642495
+        ],
+        "n": 100,
+        "dropped_strata": [],
+        "sample_correct": 65,
+        "sample_judged": 100
+      },
+      "lenient": {
+        "estimate": 0.7584141518567747,
+        "ci": [
+          0.6292771799702679,
+          0.8875511237432816
+        ],
+        "n": 100,
+        "dropped_strata": [],
+        "sample_correct": 88,
+        "sample_judged": 100
+      },
+      "annotator_A_alone": {
+        "estimate": 0.6960980210980211,
+        "ci": [
+          0.5626413361405551,
+          0.8295547060554871
+        ],
+        "n": 100,
+        "dropped_strata": [],
+        "sample_correct": 80,
+        "sample_judged": 100
+      },
+      "annotator_B_alone": {
+        "estimate": 0.564190893289254,
+        "ci": [
+          0.42215714998920495,
+          0.706224636589303
+        ],
+        "n": 98,
+        "dropped_strata": [],
+        "sample_correct": 72,
+        "sample_judged": 98
+      },
+      "gold": {
+        "estimate": 0.6763651971643775,
+        "ci": [
+          0.5164635621986464,
+          0.8362668321301086
+        ],
+        "n": 75,
+        "dropped_strata": [],
+        "sample_correct": 64,
+        "sample_judged": 75
+      }
+    },
+    "breakdowns": {
+      "stratum": {
+        "semantic_055_065": {
+          "correct": 12,
+          "judged": 20,
+          "precision": 0.6,
+          "ci": [
+            0.3865814992347542,
+            0.7811934687282198
+          ]
+        },
+        "semantic_065_075": {
+          "correct": 13,
+          "judged": 16,
+          "precision": 0.8125,
+          "ci": [
+            0.5699111883245088,
+            0.9340840098021131
+          ]
+        },
+        "semantic_075_up": {
+          "correct": 21,
+          "judged": 21,
+          "precision": 1.0,
+          "ci": [
+            0.8453609790128563,
+            1.0
+          ]
+        },
+        "technology_exact": {
+          "correct": 18,
+          "judged": 18,
+          "precision": 1.0,
+          "ci": [
+            0.8241207740667156,
+            1.0
+          ]
+        }
+      },
+      "onet_kind": {
+        "knowledge": {
+          "correct": 16,
+          "judged": 23,
+          "precision": 0.6956521739130435,
+          "ci": [
+            0.4913424357121644,
+            0.8439597563110678
+          ]
+        },
+        "skill": {
+          "correct": 30,
+          "judged": 34,
+          "precision": 0.8823529411764706,
+          "ci": [
+            0.7337915708710346,
+            0.9532855336760918
+          ]
+        },
+        "technology": {
+          "correct": 18,
+          "judged": 18,
+          "precision": 1.0,
+          "ci": [
+            0.8241207740667156,
+            1.0
+          ]
+        }
+      }
+    },
+    "gold_error_types": {
+      "(annotators named different types)": 7,
+      "wrong_sense": 2,
+      "unrelated": 1,
+      "too_weak": 1
+    },
+    "population_N_h": {
+      "semantic_055_065": 3228,
+      "semantic_065_075": 905,
+      "semantic_075_up": 320,
+      "technology_exact": 61
+    }
+  }
+}

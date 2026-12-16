@@ -1,0 +1,101 @@
+﻿item_id,stratum,course_term,onet_term,similarity
+L001,semantic_065_075,speaking and communication,communications and media,0.6540144681930542
+L002,semantic_055_065,teaching and learning,learning strategies,0.5730370283126831
+L003,semantic_055_065,graphical analysis,systems analysis,0.5596311688423157
+L004,semantic_065_075,teaching,education and training,0.6521258354187012
+L005,semantic_065_075,marketing fundamentals,sales and marketing,0.731603741645813
+L006,technology_exact,postman,postman,1.0
+L007,semantic_055_065,food,food production,0.626580536365509
+L008,technology_exact,mysql,mysql,1.0
+L009,semantic_075_up,attitudes and persuasion,persuasion,0.8422106504440308
+L010,semantic_055_065,social and cultural perspective,social perceptiveness,0.5748330950737
+L011,semantic_075_up,diplomacy and negotiation techniques,negotiation,0.7588394284248352
+L012,semantic_075_up,accounting and finance principles,economics and accounting,0.7600140571594238
+L013,semantic_065_075,role of media,communications and media,0.737877607345581
+L014,semantic_075_up,customer service,customer and personal service,0.8337725400924683
+L015,semantic_075_up,critical thinking and analysis techniques,critical thinking,0.848092794418335
+L016,semantic_055_065,reasoning and problem solving,complex problem solving,0.6152449250221252
+L017,semantic_055_065,writing about design effectively,design,0.6234098076820374
+L018,semantic_065_075,chemistry seminar,chemistry,0.6550475358963013
+L019,semantic_075_up,active listening and communication,active listening,0.8874276876449585
+L020,semantic_065_075,effective writing strategies,writing,0.7457131743431091
+L021,semantic_075_up,counseling strategies,therapy and counseling,0.8416838645935059
+L022,semantic_065_075,conflict management and negotiation,negotiation,0.746529221534729
+L023,semantic_065_075,psychology major,psychology,0.7089652419090271
+L024,semantic_065_075,design process and aesthetics,design,0.7184106111526489
+L025,semantic_065_075,human decision,judgment and decision making,0.6902759075164795
+L026,semantic_065_075,psychological perspectives,psychology,0.701627254486084
+L027,semantic_075_up,time management strategies,time management,0.9203717708587646
+L028,semantic_055_065,production scheduling,food production,0.5535498857498169
+L029,semantic_075_up,close reading and critical thinking,critical thinking,0.7500025629997253
+L030,semantic_055_065,medicine,medicine and dentistry,0.6496753096580505
+L031,technology_exact,sas,sas,1.0
+L032,semantic_075_up,negotiation and consensus building,negotiation,0.7743899822235107
+L033,semantic_055_065,system response characteristics,systems evaluation,0.5809110403060913
+L034,technology_exact,c++,c++,1.0
+L035,semantic_065_075,egyptian mathematics,mathematics,0.6651822924613953
+L036,semantic_055_065,system,systems evaluation,0.6225987672805786
+L037,semantic_065_075,learning theories overview,learning strategies,0.6506108641624451
+L038,semantic_075_up,educational,education and training,0.7903251051902771
+L039,semantic_065_075,history of counseling profession,therapy and counseling,0.6535675525665283
+L040,semantic_055_065,design growth and development,technology design,0.6415043473243713
+L041,semantic_075_up,transportation,transportation,1.0000001192092896
+L042,semantic_075_up,communication and critical thinking skills,critical thinking,0.7559401988983154
+L043,technology_exact,adobe premiere pro,adobe premiere pro,1.0
+L044,technology_exact,bioconductor,bioconductor,1.0
+L045,semantic_075_up,importance of persuasion,persuasion,0.8379913568496704
+L046,semantic_065_075,theoretical frameworks and models of counseling supervision,therapy and counseling,0.6732330322265625
+L047,semantic_055_065,strategic financial planning process,management of financial resources,0.5843492746353149
+L048,semantic_065_075,empathy and active listening,active listening,0.7056387662887573
+L049,semantic_065_075,active listening and empathy,active listening,0.7170848846435547
+L050,technology_exact,google,google,1.0
+L051,semantic_055_065,interconnected world of technology,technology design,0.5539513230323792
+L052,semantic_065_075,abstract mathematics,mathematics,0.6919840574264526
+L053,semantic_075_up,time management and productivity,time management,0.820292592048645
+L054,technology_exact,keras,keras,1.0
+L055,semantic_055_065,fee-for-service,customer and personal service,0.5595424175262451
+L056,semantic_075_up,psychological,psychology,0.8709288835525513
+L057,semantic_055_065,research and debate on tech topics,engineering and technology,0.5504915714263916
+L058,semantic_075_up,critical thinking application,critical thinking,0.8686457872390747
+L059,semantic_065_075,written report writing,writing,0.7241188883781433
+L060,semantic_065_075,scheduling and coordination,coordination,0.691565752029419
+L061,semantic_065_075,performance evaluation,systems evaluation,0.6797529458999634
+L062,semantic_065_075,administrative support systems,administrative,0.6701672673225403
+L063,semantic_055_065,facilitative counselor/client relationships,therapy and counseling,0.6168423891067505
+L064,semantic_075_up,time management and pacing,time management,0.8174723386764526
+L065,technology_exact,pyspark,pyspark,1.0
+L066,technology_exact,figma,figma,1.0
+L067,technology_exact,data analysis software,data analysis software,1.0
+L068,semantic_075_up,construction management project,building and construction,0.7713385820388794
+L069,technology_exact,analyze,analyze,1.0
+L070,semantic_075_up,physics,physics,0.9999997615814209
+L071,semantic_055_065,financial management,economics and accounting,0.6192513704299927
+L072,semantic_075_up,problem solving,complex problem solving,0.7783288955688477
+L073,technology_exact,docker,docker,1.0
+L074,technology_exact,r,r,1.0
+L075,semantic_065_075,monitoring devices overview,monitoring,0.687265932559967
+L076,technology_exact,python,python,1.0
+L077,semantic_065_075,systems approaches,systems analysis,0.6737979650497437
+L078,semantic_065_075,program planning skills,programming,0.6885982751846313
+L079,semantic_075_up,principles of design,design,0.7732903957366943
+L080,technology_exact,poll everywhere,poll everywhere,1.0
+L081,semantic_055_065,event-based programming,programming,0.5946687459945679
+L082,semantic_055_065,system feasibility study,systems analysis,0.6103636026382446
+L083,semantic_055_065,ethical decision-making models,judgment and decision making,0.5627533197402954
+L084,semantic_055_065,scientific writing best practices,writing,0.5987933874130249
+L085,technology_exact,geoda,geoda,1.0
+L086,technology_exact,apache spark,apache spark,1.0
+L087,semantic_065_075,cellular biology,biology,0.7415872812271118
+L088,semantic_055_065,science,chemistry,0.642349123954773
+L089,semantic_055_065,system transformation models,systems evaluation,0.5921242237091064
+L090,technology_exact,database management systems,database management systems,1.0
+L091,semantic_055_065,computing,computers and electronics,0.5553479194641113
+L092,semantic_075_up,critical thinking skills,critical thinking,0.8797634840011597
+L093,semantic_075_up,equipment use and maintenance,equipment maintenance,0.9297977089881897
+L094,semantic_065_075,asset management,management of financial resources,0.6676424741744995
+L095,semantic_075_up,reading comprehension exercises,reading comprehension,0.836098313331604
+L096,semantic_055_065,problem solving skills,learning strategies,0.5669686794281006
+L097,semantic_055_065,writing about digitally mediated communication,communications and media,0.5816482305526733
+L098,semantic_055_065,content quality metrics,quality control analysis,0.5785549283027649
+L099,semantic_075_up,comprehension,reading comprehension,0.8480479717254639
+L100,technology_exact,tableau,tableau,1.0

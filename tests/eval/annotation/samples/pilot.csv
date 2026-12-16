@@ -1,0 +1,21 @@
+﻿kind,item_id,stratum,triple_id,course_key,subject,subject_type,predicate,object,object_type,confidence,inferred,evidence,filename,course_term,onet_term,similarity
+triple,PT01,prerequisite_for,5be5af7c0eaf,ESCI_5320,Synoptic Waves,Topic,prerequisite_for,Tropical Storms,Topic,0.60,False,"In ESCI 5320, Synoptic Waves is a prerequisite for Tropical Storms (Synoptic Waves is introduced later in the syllabus).",ESCI_5320.pdf,,,
+triple,PT02,part_of,16229e9a5364,ENGL_6101,Marxist Literary Criticism,Concept,part_of,Critical Theory,Topic,0.65,True,"In ENGL 6101, Marxist Literary Criticism is part of Critical Theory. Inferred, not quoted from the syllabus: Marxist Literary Criticism.",ENGL_6101.pdf,,,
+triple,PT03,used_for,f084a2a7f7ac,ITIS_8300,design prototypes,Concept,used_for,Human-Centered Design,Topic,0.85,False,"In ITIS 8300, design prototypes is used for Human-Centered Design.",ITIS_8300.pdf,,,
+triple,PT04,used_for,887d2bc05911,CEGR_3155,Technical Report Writing,Method,used_for,Results Interpretation Guidelines,Concept,0.65,True,"In CEGR 3155 (Environmental Laboratory), Technical Report Writing is used for Results Interpretation Guidelines. Inferred, not quoted from the syllabus: Results Interpretation Guidelines.",CEGR_3155.pdf,,,
+triple,PT05,part_of,60354164fa18,MGMT_3280,SWOT analysis techniques,Concept,part_of,Strategic Decision Making,Topic,0.65,True,"In MGMT 3280 (Strategic Management), SWOT analysis techniques is part of Strategic Decision Making. Inferred, not quoted from the syllabus: SWOT analysis techniques.",MGMT_3280.pdf,,,
+triple,PT06,covers,c2119d3b87d8,ARTG_1204,ARTG 1204,Course,covers,Adobe Creative Suite,Technology,0.60,True,"ARTG 1204 (Digital Foundations for Graphic Design) covers the technology Adobe Creative Suite (inferred from the syllabus, not quoted from it).",ARTG_1204.pdf,,,
+triple,PT07,covers,7f66f44be2c6,CHEM_6103,CHEM 6103,Course,covers,silica spheres,Topic,0.90,False,CHEM 6103 covers the topic silica spheres.,CHEM_6103.pdf,,,
+triple,PT08,prerequisite_for,6a88130342a0,WRDS_3215,algorithmic composing,Method,prerequisite_for,algorithmic composition methods,Concept,0.60,True,"In WRDS 3215 (Information Literacy and Digital Composing), algorithmic composing is a prerequisite for algorithmic composition methods (algorithmic composing is introduced later in the syllabus). Inferred, not quoted from the syllabus: algorithmic composition methods.",WRDS_3215.pdf,,,
+triple,PT09,is_subclass_of,5d880729f206,MUSC_3300,tones of figuration,Concept,is_subclass_of,harmonic dictation,Topic,0.90,False,"In MUSC 3300 (Advanced Performance Class), tones of figuration is a kind of harmonic dictation.",MUSC_3300.pdf,,,
+triple,PT10,is_subclass_of,8e36d3695681,ECGR_4124,finite impulse response systems,Concept,is_subclass_of,digital filters,Concept,0.90,False,"In ECGR 4124 (Digital Signal Processing), finite impulse response systems is a kind of digital filters.",ECGR_4124.pdf,,,
+link,PL01,semantic_055_065,,,,,,,,,,,,design standards application,technology design,0.5843378305435181
+link,PL02,technology_exact,,,,,,,,,,,,data logger software,data logger software,1.0
+link,PL03,semantic_065_075,,,,,,,,,,,,chinese language,foreign language,0.6757000088691711
+link,PL04,semantic_065_075,,,,,,,,,,,,communication &,communications and media,0.7137492895126343
+link,PL05,semantic_075_up,,,,,,,,,,,,physical geography,geography,0.8474172353744507
+link,PL06,semantic_055_065,,,,,,,,,,,,motion,mechanical,0.5570954084396362
+link,PL07,semantic_055_065,,,,,,,,,,,,tracking progress and performance,monitoring,0.6125955581665039
+link,PL08,semantic_075_up,,,,,,,,,,,,production process analysis,production and processing,0.7793601751327515
+link,PL09,semantic_065_075,,,,,,,,,,,,writing productivity,writing,0.6852557063102722
+link,PL10,technology_exact,,,,,,,,,,,,pytorch,pytorch,1.0
