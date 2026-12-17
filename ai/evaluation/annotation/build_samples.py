@@ -8,14 +8,14 @@ Two populations are sampled (see tests/eval/annotation/GUIDELINES.md):
            stratified by kind and similarity band
 
 Every stratum is a simple random sample with a fixed seed, so the same inputs
-always give the same items. A separate pilot set is drawn from what is left.
+always give the same items.
 Scores the annotators must not see (confidence, similarity, inferred status)
 are kept in the master sample files only, never in the annotator sheets.
 
 Outputs (default tests/eval/annotation/):
-  samples/triples.csv, samples/links.csv, samples/pilot.csv   master files
+  samples/triples.csv, samples/links.csv   master files
   samples/manifest.json   seed, input fingerprints, stratum sizes N_h and n_h
-  sheets/<annotator>_{triples,links,pilot}.csv   (and .xlsx if openpyxl exists)
+  sheets/<annotator>_{triples,links}.csv   (and .xlsx if openpyxl exists)
 
 Run from the repo root (needs pyarrow for the Parquet link table):
     python -m ai.evaluation.annotation.build_samples
@@ -48,8 +48,6 @@ ANNOTATORS = ("annotator_A", "annotator_B")
 # Sample size per stratum (n_h). Strata are reweighted by population size when scoring.
 TRIPLE_PLAN = {"covers": 80, "part_of": 30, "prerequisite_for": 30, "used_for": 30, "is_subclass_of": 30}
 LINK_PLAN = {"semantic_055_065": 27, "semantic_065_075": 27, "semantic_075_up": 26, "technology_exact": 20}
-PILOT_TRIPLE_PLAN = {"covers": 2, "part_of": 2, "prerequisite_for": 2, "used_for": 2, "is_subclass_of": 2}
-PILOT_LINK_PLAN = {"semantic_055_065": 3, "semantic_065_075": 3, "semantic_075_up": 2, "technology_exact": 2}
 
 LABELS = ("correct", "incorrect", "unsure")
 TRIPLE_ERRORS = ("not_taught", "wrong_relation", "wrong_direction", "junk_concept", "other")
@@ -364,41 +362,22 @@ def build(triples_path: Path, lake: Path, records_path: Path, onet_dir: Path, ou
     link_key = lambda r: (r["course_term"], r["onet_term"])
     main_triples = stratified_sample(triples, TRIPLE_PLAN, f"{seed}:triples", triple_key)
     main_links = stratified_sample(links, LINK_PLAN, f"{seed}:links", link_key)
-    taken_t = {triple_key(r) for r in main_triples}
-    taken_l = {link_key(r) for r in main_links}
-    pilot_triples = stratified_sample([r for r in triples if triple_key(r) not in taken_t],
-                                      PILOT_TRIPLE_PLAN, f"{seed}:pilot-triples", triple_key)
-    pilot_links = stratified_sample([r for r in links if link_key(r) not in taken_l],
-                                    PILOT_LINK_PLAN, f"{seed}:pilot-links", link_key)
 
     assign_ids(main_triples, "T", f"{seed}:ids-triples")
     assign_ids(main_links, "L", f"{seed}:ids-links")
-    assign_ids(pilot_triples, "PT", f"{seed}:ids-pilot-triples")
-    assign_ids(pilot_links, "PL", f"{seed}:ids-pilot-links")
     by_id = lambda rows: sorted(rows, key=lambda r: r["item_id"])
 
     samples = out / "samples"
     write_csv(samples / "triples.csv", by_id(main_triples), TRIPLE_MASTER)
     write_csv(samples / "links.csv", by_id(main_links), LINK_MASTER)
-    write_csv(samples / "pilot.csv",
-              [{"kind": "triple", **r} for r in by_id(pilot_triples)] +
-              [{"kind": "link", **r} for r in by_id(pilot_links)],
-              ["kind"] + TRIPLE_MASTER + ["course_term", "onet_term", "similarity"])
 
     with zipfile.ZipFile(records_path) as records:
         t_views = [triple_view(r, records, titles) for r in by_id(main_triples)]
-        p_views = [triple_view(r, records, titles) for r in by_id(pilot_triples)]
     l_views = [link_view(r, terms, described, categories, titles, courses_for) for r in by_id(main_links)]
-    pl_views = [link_view(r, terms, described, categories, titles, courses_for) for r in by_id(pilot_links)]
-    # Pilot: one sheet; link rows leave the triple-only columns empty and vice versa.
-    pilot_columns = ["item_id", "course", "statement", "syllabus_context", "syllabus_concept",
-                     "example_courses", "onet_term", "onet_kind", "onet_description", "label", "error_type", "notes"]
 
     written = []
     written += write_sheets(out, "triples", t_views, TRIPLE_SHEET, TRIPLE_ERRORS, f"{seed}:order-triples")
     written += write_sheets(out, "links", l_views, LINK_SHEET, LINK_ERRORS, f"{seed}:order-links")
-    written += write_sheets(out, "pilot", p_views + pl_views, pilot_columns,
-                            TRIPLE_ERRORS[:-1] + LINK_ERRORS, f"{seed}:order-pilot")
 
     manifest = {
         "seed": seed,
@@ -412,7 +391,6 @@ def build(triples_path: Path, lake: Path, records_path: Path, onet_dir: Path, ou
                     "population_total": len(triples)},
         "links": {"population_N_h": population_sizes(links), "sample_n_h": population_sizes(main_links),
                   "population_total": len(links)},
-        "pilot": {"triples": population_sizes(pilot_triples), "links": population_sizes(pilot_links)},
         "annotators": list(ANNOTATORS),
         "labels": list(LABELS),
         "sheets": written,
@@ -433,7 +411,6 @@ def main(argv: list[str] | None = None) -> int:
     manifest = build(args.triples, args.lake, args.records, args.onet, args.out, args.seed)
     for kind in ("triples", "links"):
         print(f"{kind}: N_h={manifest[kind]['population_N_h']}  n_h={manifest[kind]['sample_n_h']}")
-    print(f"pilot: {manifest['pilot']}")
     print("sheets:", ", ".join(manifest["sheets"]))
     return 0
 

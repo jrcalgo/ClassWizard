@@ -9,8 +9,8 @@ ClassWizard's output. We measure two things:
 
 Kappa only means something if you **work alone**: do not discuss items, look at
 the other person's sheet, or change your labels after seeing theirs. Questions
-about the *rules* (not specific items) are fine; write them down for the
-end-of-pilot discussion.
+about the *rules* (not specific items) are fine; write them down and settle
+them together before starting.
 
 ## What you get
 
@@ -18,7 +18,6 @@ One copy of each sheet, in your own shuffled order:
 
 | Sheet | Items | What you judge |
 |---|---|---|
-| `annotator_X_pilot.csv` | 20 | practice round, done first (see "Process") |
 | `annotator_X_triples.csv` | 200 | is this fact about the course true? |
 | `annotator_X_links.csv` | 100 | does this syllabus concept match this O\*NET skill? |
 
@@ -154,19 +153,21 @@ with `wrong_sense`.
 Only when you truly cannot decide, for example when the syllabus text is empty
 or only AI-inferred, *and* general knowledge does not settle it. Add a note.
 If you are about 70% sure, pick the label you lean to. Aim for under 10% `unsure`.
-(Scoring treats `unsure` as its own category for kappa and leaves it out of
-precision, so overusing it hides real problems.)
+(Scoring leaves `unsure` out of precision and out of the headline kappa, and
+sends it to adjudication, so overusing it hides real problems.)
 
 ## Process
 
-1. **Pilot (20 items).** Both label `annotator_X_pilot.csv` alone. Then compare,
-   talk through every disagreement, and fix the wording of these guidelines
-   where it was unclear. The pilot items are not part of the results.
-2. **Main sheets (300 items).** Label `annotator_X_triples.csv` and
+1. **Calibrate.** Both read these guidelines and talk through the worked
+   examples (not items from the sheets).
+2. **Label (300 items).** Label `annotator_X_triples.csv` and
    `annotator_X_links.csv` alone, with no discussion until both are done.
    Expect 3–5 hours in total; links are quicker than triples.
-3. **Return the files** under the same names. Save as CSV (in Excel: *CSV UTF-8*)
-   or keep the .xlsx. Do not rename columns.
-4. **Scoring and adjudication.** Kappa is computed on your independent labels.
-   Then we go through the disagreements together and agree on a final label for
-   each. Precision is computed on those final labels.
+3. **Return the files** under the same names into `returned/`. Save as CSV
+   (in Excel: *CSV UTF-8*) or keep the .xlsx. Do not rename columns.
+4. **Score:** `python -m ai.evaluation.annotation.score`. Kappa is computed on
+   your independent labels, and every disagreement (or shared `unsure`) is
+   listed in `results/adjudication_<task>.xlsx`.
+5. **Adjudicate.** Go through that list together and fill in `final_label`
+   (and `final_error_type`). Rerun the score: precision on the final labels
+   goes to `results/report.md`.
